@@ -335,3 +335,76 @@ is intentionally deferred until a versioned non-JSON interchange contract
 is specified."
     );
 }
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn built_in_bell_circuit_is_valid_for_each_mode() {
+        for mode in [Mode::StateVector, Mode::Trajectory, Mode::Shots] {
+            let circuit = bell_circuit(mode);
+            assert!(circuit.validate().is_ok());
+            assert_eq!(circuit.num_qubits, 2);
+            assert_eq!(
+                circuit.num_clbits,
+                if mode == Mode::StateVector { 0 } else { 2 }
+            );
+        }
+    }
+
+    #[test]
+    fn qplanner_and_qsim_execute_aggregated_stabilizer_shots() {
+        let circuit = bell_circuit(Mode::Shots);
+        let request = Mode::Shots.request(64, 7);
+        let plan = Planner::new()
+            .plan(&circuit, request, BackendSelection::Auto)
+            .expect("Bell shots should have a compatible backend");
+
+        assert_eq!(plan.backend.as_str(), "cpu.stabilizer");
+        let output = BackendRegistry::new()
+            .execute_by_id(&plan.backend, &circuit, plan.request)
+            .expect("planned backend should execute the request");
+        assert!(matches!(output, ExecutionOutput::ShotCounts(_)));
+    }
+
+    #[test]
+    fn statevector_workflow_uses_the_dense_reference_backend() {
+        let circuit = bell_circuit(Mode::StateVector);
+        let request = Mode::StateVector.request(1_000, 0);
+        let plan = Planner::new()
+            .plan(&circuit, request, BackendSelection::Auto)
+            .expect("unitary Bell circuit should have a compatible backend");
+
+        assert_eq!(plan.backend.as_str(), "cpu.statevector");
+        let output = BackendRegistry::new()
+            .execute_by_id(&plan.backend, &circuit, plan.request)
+            .expect("planned backend should execute the request");
+        match output {
+            ExecutionOutput::StateVector(state) => assert_eq!(state.len(), 4),
+            other => panic!("expected state vector, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn generated_report_contains_circuit_and_default_latex_packages() {
+        let circuit = bell_circuit(Mode::Shots);
+        let request = Mode::Shots.request(16, 42);
+        let plan = Planner::new()
+            .plan(&circuit, request, BackendSelection::Auto)
+            .expect("Bell shots should have a compatible backend");
+        let output = BackendRegistry::new()
+            .execute_by_id(&plan.backend, &circuit, plan.request)
+            .expect("planned backend should execute the request");
+
+        let report = build_report("bell", Mode::Shots, 42, &circuit, &plan, &output);
+        let tex = render(&report, LatexConfig::default()).expect("report should render");
+
+        assert!(tex.contains(r"\\usepackage{quantikz}"));
+        assert!(tex.contains(r"\\usepackage{physics}"));
+        assert!(tex.contains(r"\\begin{quantikz}"));
+        assert!(tex.contains(r"\\ctrl{1}"));
+        assert!(tex.contains(r"\\targ{}"));
+    }
+}
