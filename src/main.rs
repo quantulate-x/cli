@@ -10,7 +10,7 @@ use quantulate_x_qreport::{
 };
 use quantulate_x_qshrink::{OracleOutcome, ShrinkConfig, ShrinkRequest, ShrinkResult, shrink};
 use quantulate_x_qsim::{
-    BackendId, BackendRegistry, ExecutionMode, ExecutionOutput, ExecutionRequest, ShotOutput,
+    BackendId, BackendRegistry, ExecutionMode, ExecutionRequest, ShotOutput,
     run_trajectory,
 };
 
@@ -391,6 +391,7 @@ interchange contract is specified."
 mod tests {
     use super::*;
     use quantulate_x_qshrink::CompletionStatus;
+    use quantulate_x_qsim::ExecutionOutput;
 
     #[test]
     fn qshrink_preserves_the_measurement_predicate_and_removes_unrelated_work() {
