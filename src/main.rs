@@ -154,6 +154,12 @@ fn run() -> Result<(), Box<dyn Error>> {
         }
     }
 
+    if backend_name.is_some() && command != "run" {
+        return Err(Box::new(CliError(
+            "--backend is only valid with the run command".into(),
+        )));
+    }
+
     let example = example
         .ok_or_else(|| CliError("provide --example bell or --example redundant-x".into()))?;
 
@@ -241,12 +247,6 @@ fn run() -> Result<(), Box<dyn Error>> {
             circuit.operations.len()
         );
         return Ok(());
-    }
-
-    if backend_name.is_some() && command != "run" {
-        return Err(Box::new(CliError(
-            "--backend is only valid with the run command".into(),
-        )));
     }
 
     let request = mode.request(shots, seed);
