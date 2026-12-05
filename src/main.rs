@@ -168,8 +168,8 @@ fn run() -> Result<(), Box<dyn Error>> {
             result.final_num_qubits,
             result.oracle_calls
         );
-        let report_path = report_path
-            .ok_or_else(|| CliError("shrink requires --report <path>".into()))?;
+        let report_path =
+            report_path.ok_or_else(|| CliError("shrink requires --report <path>".into()))?;
         let report = build_shrink_report(&original, &result, seed);
         let tex = render(&report, LatexConfig::default())?;
         fs::write(&report_path, tex)?;
@@ -271,9 +271,7 @@ fn measured_one_circuit() -> Circuit {
 fn run_shrink_example(seed: u64) -> Result<ShrinkResult, Box<dyn Error>> {
     let circuit = measured_one_circuit();
     let mut oracle = |candidate: &Circuit| match run_trajectory(candidate, seed) {
-        Ok(result) if result.classical_bits.first().copied() == Some(true) => {
-            OracleOutcome::Fail
-        }
+        Ok(result) if result.classical_bits.first().copied() == Some(true) => OracleOutcome::Fail,
         Ok(_) => OracleOutcome::Pass,
         Err(error) => OracleOutcome::Inconclusive {
             reason: error.to_string(),
@@ -301,24 +299,40 @@ fn build_shrink_report(original: &Circuit, result: &ShrinkResult, seed: u64) -> 
         })
         .collect();
     let trace = Table::new(
-        vec!["Reduction".into(), "Oracle outcome".into(), "Accepted".into()],
+        vec![
+            "Reduction".into(),
+            "Oracle outcome".into(),
+            "Accepted".into(),
+        ],
         trace_rows,
     );
     let summary = Table::new(
         vec!["Metric".into(), "Value".into()],
         vec![
             vec!["Status".into(), format!("{:?}", result.status)],
-            vec!["Termination".into(), format!("{:?}", result.termination_reason)],
+            vec![
+                "Termination".into(),
+                format!("{:?}", result.termination_reason),
+            ],
             vec![
                 "Operations".into(),
-                format!("{} -> {}", result.original_operation_count, result.final_operation_count),
+                format!(
+                    "{} -> {}",
+                    result.original_operation_count, result.final_operation_count
+                ),
             ],
             vec![
                 "Qubits".into(),
-                format!("{} -> {}", result.original_num_qubits, result.final_num_qubits),
+                format!(
+                    "{} -> {}",
+                    result.original_num_qubits, result.final_num_qubits
+                ),
             ],
             vec!["Oracle calls".into(), result.oracle_calls.to_string()],
-            vec!["Accepted candidates".into(), result.accepted_candidates.to_string()],
+            vec![
+                "Accepted candidates".into(),
+                result.accepted_candidates.to_string(),
+            ],
         ],
     );
     Report {
