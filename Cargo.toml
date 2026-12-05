@@ -1,25 +1,25 @@
 [package]
-name = "quantulate-x-cli"
+name = "quosep"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.85"
-description = "The q9x command-line entry point for the Quantulate-X platform"
+description = "The quosep command-line entry point for the Quosep platform"
 license = "Apache-2.0"
-repository = "https://github.com/quantulate-x/cli"
+repository = "https://github.com/quosep/cli"
 
 [[bin]]
-name = "q9x"
+name = "quosep"
 path = "src/main.rs"
 
 [features]
 default = []
-cuda = ["dep:quantulate-x-qcuda"]
+cuda = ["dep:quosep-qcuda"]
 
 [dependencies]
-quantulate-x-qci = { git = "https://github.com/quantulate-x/qci", rev = "b2e271783bd74fdbdab45001892e1e78ffbc14de", default-features = false }
-quantulate-x-qsim = { git = "https://github.com/quantulate-x/qsim", rev = "251b7bd139fe17531d204d025a7e97f5358f8c30" }
-quantulate-x-qplanner = { git = "https://github.com/quantulate-x/qplanner", rev = "bcb4d6e2caab47385b36f588402a4ce4cb9a6c6e" }
-quantulate-x-qopt = { git = "https://github.com/quantulate-x/qopt", rev = "7d7fb874605c01dc0bf2a514975b6329aa548938" }
-quantulate-x-qshrink = { git = "https://github.com/quantulate-x/qshrink", rev = "6920cac7a8e3dd4543fa6a2ee829100f42f6eb68" }
-quantulate-x-qreport = { git = "https://github.com/quantulate-x/qreport", rev = "78a95434b39971fa6e3250764d0dd7d1eee0b562", features = ["platform-adapters"] }
-quantulate-x-qcuda = { git = "https://github.com/quantulate-x/qcuda", rev = "8ac766fd7782eaa5a1ab60ee7f109f8cbc88ee15", default-features = false, features = ["cuda"], optional = true }
+quosep-qci = { git = "https://github.com/quosep/qci", rev = "b2e271783bd74fdbdab45001892e1e78ffbc14de", default-features = false }
+quosep-qsim = { git = "https://github.com/quosep/qsim", rev = "251b7bd139fe17531d204d025a7e97f5358f8c30" }
+quosep-qplanner = { git = "https://github.com/quosep/qplanner", rev = "bcb4d6e2caab47385b36f588402a4ce4cb9a6c6e" }
+quosep-qopt = { git = "https://github.com/quosep/qopt", rev = "7d7fb874605c01dc0bf2a514975b6329aa548938" }
+quosep-qshrink = { git = "https://github.com/quosep/qshrink", rev = "6920cac7a8e3dd4543fa6a2ee829100f42f6eb68" }
+quosep-qreport = { git = "https://github.com/quosep/qreport", rev = "78a95434b39971fa6e3250764d0dd7d1eee0b562", features = ["platform-adapters"] }
+quosep-qcuda = { git = "https://github.com/quosep/qcuda", rev = "8ac766fd7782eaa5a1ab60ee7f109f8cbc88ee15", default-features = false, features = ["cuda"], optional = true }
