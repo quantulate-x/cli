@@ -303,6 +303,7 @@ fn circuit_diagram(circuit: &Circuit) -> CircuitDiagram {
                     }
                 }
             }
+            Operation::Gate(_) => {}
         }
         columns.push(column);
     }
