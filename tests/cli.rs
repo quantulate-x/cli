@@ -112,7 +112,7 @@ fn shrink_command_preserves_the_predicate_and_writes_a_report() {
     assert!(stdout.contains("qubits: 2 -> 1"));
 
     let tex = fs::read_to_string(&report_path).expect("q9x should write the shrink report");
-    assert!(tex.contains("caller-defined QSim trajectory predicate"));
+    assert!(tex.contains("caller-defined failure predicate"));
     assert!(tex.contains("Reduction trace"));
     assert!(tex.contains(r"\usepackage{quantikz}"));
     fs::remove_file(report_path).expect("temporary report should be removable");
