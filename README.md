@@ -2,7 +2,7 @@
 
 This repository provides the `q9x` command-line entry point. It composes the platform's existing libraries; it does not reimplement circuit semantics, planning, execution, or report rendering.
 
-## Current integration milestone
+## Status\n\nInitial QCI → QPlanner → QSim → QReport integration is implemented. Formatting, Clippy with warnings denied, and all-target tests pass in [CI run 47484651522](https://github.com/quantulate-x/cli/actions/runs/47484651522). The workflow is a CPU-only built-in example, not yet a general circuit-file interface.\n\n## Current integration milestone
 
 The first end-to-end workflow is:
 
