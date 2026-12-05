@@ -6,7 +6,9 @@ use quantulate_x_qplanner::{BackendSelection, Planner};
 use quantulate_x_qreport::{
     Block, CircuitCell, CircuitDiagram, LatexConfig, Report, Section, Table, render,
 };
-use quantulate_x_qshrink::{OracleOutcome, ShrinkConfig, ShrinkRequest, ShrinkResult, shrink};
+use quantulate_x_qshrink::{
+    CompletionStatus, OracleOutcome, ShrinkConfig, ShrinkRequest, ShrinkResult, shrink,
+};
 use quantulate_x_qsim::{
     BackendRegistry, ExecutionMode, ExecutionOutput, ExecutionRequest, ShotOutput, run_trajectory,
 };
@@ -568,6 +570,34 @@ interchange contract is specified."
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn qshrink_preserves_the_measurement_predicate_and_removes_unrelated_work() {
+        let result = run_shrink_example(42).expect("the deterministic oracle should complete");
+
+        assert_eq!(result.status, CompletionStatus::OneMinimal);
+        assert_eq!(result.original_operation_count, 3);
+        assert_eq!(result.final_operation_count, 2);
+        assert_eq!(result.original_num_qubits, 2);
+        assert_eq!(result.final_num_qubits, 1);
+        assert!(matches!(
+            result.circuit.operations.as_slice(),
+            [Operation::Gate(gate), Operation::Measure { .. }] if gate.gate == Gate::X
+        ));
+    }
+
+    #[test]
+    fn qshrink_report_contains_original_and_reduced_circuits() {
+        let original = measured_one_circuit();
+        let result = run_shrink_example(42).expect("the deterministic oracle should complete");
+        let report = build_shrink_report(&original, &result, 42);
+        let tex = render(&report, LatexConfig::default()).expect("report should render");
+
+        assert!(tex.contains("Predicate: the first classical measurement bit is true"));
+        assert!(tex.contains("Reduction summary"));
+        assert!(tex.contains(r"\\usepackage{quantikz}"));
+        assert!(tex.matches(r"\\begin{quantikz}").count() >= 2);
+    }
 
     #[test]
     fn built_in_bell_circuit_is_valid_for_each_mode() {
