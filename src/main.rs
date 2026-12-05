@@ -6,8 +6,9 @@ use quantulate_x_qplanner::{BackendSelection, Planner};
 use quantulate_x_qreport::{
     Block, CircuitCell, CircuitDiagram, LatexConfig, Report, Section, Table, render,
 };
+use quantulate_x_qshrink::{OracleOutcome, ShrinkConfig, ShrinkRequest, ShrinkResult, shrink};
 use quantulate_x_qsim::{
-    BackendRegistry, ExecutionMode, ExecutionOutput, ExecutionRequest, ShotOutput,
+    BackendRegistry, ExecutionMode, ExecutionOutput, ExecutionRequest, ShotOutput, run_trajectory,
 };
 
 #[derive(Debug)]
@@ -92,7 +93,7 @@ fn run() -> Result<(), Box<dyn Error>> {
     } else {
         None
     };
-    if command != "validate" && command != "run" && command != "optimize" {
+    if command != "validate" && command != "run" && command != "optimize" && command != "shrink" {
         return Err(Box::new(CliError(format!("unknown command '{command}'"))));
     }
     if command == "optimize" && optimize_subcommand.as_deref() != Some("propose") {
@@ -146,6 +147,33 @@ fn run() -> Result<(), Box<dyn Error>> {
 
     let example = example
         .ok_or_else(|| CliError("provide --example bell or --example redundant-x".into()))?;
+
+    if command == "shrink" {
+        if example != "measured-one" {
+            return Err(Box::new(CliError(format!(
+                "unknown shrink example '{example}'; currently available: measured-one"
+            ))));
+        }
+        let original = measured_one_circuit();
+        original.validate()?;
+        let result = run_shrink_example(seed)?;
+        println!(
+            "shrink: {:?}, operations: {} -> {}, qubits: {} -> {}, oracle calls: {}",
+            result.status,
+            result.original_operation_count,
+            result.final_operation_count,
+            result.original_num_qubits,
+            result.final_num_qubits,
+            result.oracle_calls
+        );
+        let report_path = report_path
+            .ok_or_else(|| CliError("shrink requires --report <path>".into()))?;
+        let report = build_shrink_report(&original, &result, seed);
+        let tex = render(&report, LatexConfig::default())?;
+        fs::write(&report_path, tex)?;
+        println!("report: {}", report_path.display());
+        return Ok(());
+    }
 
     if command == "optimize" {
         if example != "redundant-x" {
@@ -219,6 +247,95 @@ fn run() -> Result<(), Box<dyn Error>> {
     println!("report: {}", report_path.display());
 
     Ok(())
+}
+
+fn measured_one_circuit() -> Circuit {
+    let mut circuit = Circuit::new(2);
+    circuit.num_clbits = 1;
+    circuit
+        .operations
+        .push(Operation::Gate(GateOperation::new(Gate::X, vec![0])));
+    circuit
+        .operations
+        .push(Operation::Gate(GateOperation::new(Gate::H, vec![1])));
+    circuit.operations.push(Operation::Measure {
+        qubit: 0,
+        target: 0,
+        op_id: Some("measure-q0".into()),
+    });
+    circuit
+}
+
+fn run_shrink_example(seed: u64) -> Result<ShrinkResult, Box<dyn Error>> {
+    let circuit = measured_one_circuit();
+    let mut oracle = |candidate: &Circuit| match run_trajectory(candidate, seed) {
+        Ok(result) if result.classical_bits.first().copied() == Some(true) => {
+            OracleOutcome::Fail
+        }
+        Ok(_) => OracleOutcome::Pass,
+        Err(error) => OracleOutcome::Inconclusive {
+            reason: error.to_string(),
+        },
+    };
+    let result = shrink(ShrinkRequest {
+        circuit: &circuit,
+        oracle: &mut oracle,
+        config: ShrinkConfig::default(),
+        cancellation: None,
+    })?;
+    Ok(result)
+}
+
+fn build_shrink_report(original: &Circuit, result: &ShrinkResult, seed: u64) -> Report {
+    let trace_rows = result
+        .trace
+        .iter()
+        .map(|entry| {
+            vec![
+                format!("{:?}", entry.reduction),
+                format!("{:?}", entry.outcome),
+                entry.accepted.to_string(),
+            ]
+        })
+        .collect();
+    let trace = Table::new(
+        vec!["Reduction".into(), "Oracle outcome".into(), "Accepted".into()],
+        trace_rows,
+    );
+    let summary = Table::new(
+        vec!["Metric".into(), "Value".into()],
+        vec![
+            vec!["Status".into(), format!("{:?}", result.status)],
+            vec!["Termination".into(), format!("{:?}", result.termination_reason)],
+            vec![
+                "Operations".into(),
+                format!("{} -> {}", result.original_operation_count, result.final_operation_count),
+            ],
+            vec![
+                "Qubits".into(),
+                format!("{} -> {}", result.original_num_qubits, result.final_num_qubits),
+            ],
+            vec!["Oracle calls".into(), result.oracle_calls.to_string()],
+            vec!["Accepted candidates".into(), result.accepted_candidates.to_string()],
+        ],
+    );
+    Report {
+        title: "Quantulate-X circuit shrink report".into(),
+        authors: vec!["Quantulate-X".into()],
+        abstract_text: Some(
+            "QShrink reduced a built-in circuit while preserving a caller-defined QSim trajectory predicate.".into(),
+        ),
+        sections: vec![
+            Section::new("Oracle contract").with_block(Block::Paragraph(format!(
+                "Predicate: the first classical measurement bit is true. QSim trajectory seed: {seed}. Oracle FAIL means the predicate remains true; PASS means it no longer holds. This is a demonstration predicate, not a claim that a simulator defect was discovered."
+            ))),
+            Section::new("Original circuit").with_block(Block::Circuit(circuit_diagram(original))),
+            Section::new("Reduced circuit").with_block(Block::Circuit(circuit_diagram(&result.circuit))),
+            Section::new("Reduction summary").with_block(Block::Table(summary)),
+            Section::new("Reduction trace").with_block(Block::Table(trace)),
+        ],
+        ..Report::default()
+    }
 }
 
 fn redundant_x_circuit() -> Circuit {
@@ -432,14 +549,17 @@ USAGE:
   q9x run --example bell [--mode statevector|trajectory|shots]
       [--shots N] [--seed N] --report <path>
   q9x optimize propose --example redundant-x --report proposals.tex
+  q9x shrink --example measured-one --seed 42 --report shrink.tex
 
 EXAMPLES:
   q9x validate --example bell
   q9x run --example bell --mode shots --shots 1000 --seed 42 --report bell.tex
   q9x run --example bell --mode statevector --report bell-state.tex
   q9x optimize propose --example redundant-x --report proposals.tex
+  q9x shrink --example measured-one --seed 42 --report shrink.tex
 
-The initial CLI ships a built-in Bell circuit and a redundant-X optimization fixture.
+The initial CLI ships a built-in Bell circuit, a redundant-X optimization fixture,
+and a measurement-predicate shrinking fixture.
 Arbitrary circuit file input is intentionally deferred until a versioned non-JSON
 interchange contract is specified."
     );
