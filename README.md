@@ -4,7 +4,7 @@ This repository provides the `q9x` command-line entry point. It composes the pla
 
 ## Status
 
-Initial QCI → QPlanner → QSim → QReport execution and QOpt → QProof proposal workflows are implemented. Formatting, Clippy with warnings denied, unit tests, and command-level end-to-end tests pass in [CI run 47485024384](https://github.com/quantulate-x/cli/actions/runs/47485024384). Execution is CPU-only and circuit inputs are currently built-in fixtures, not arbitrary files.
+Initial QCI → QPlanner → QSim → QReport execution, QOpt → QProof proposal generation, and QShrink → QSim failure-oracle workflows are implemented. Formatting, Clippy with warnings denied, unit tests, and command-level end-to-end tests pass in [CI run 47485392366](https://github.com/quantulate-x/cli/actions/runs/47485392366). Execution is CPU-only and circuit inputs are currently built-in fixtures, not arbitrary files.
 
 ## Current integration milestone
 
@@ -16,6 +16,14 @@ The first execution workflow is:
 4. Execute the selected backend through QSim's registry.
 5. Assemble an execution report and quantikz diagram with QReport.
 6. Write the generated LaTeX source to the requested path.
+
+A separate shrinking workflow demonstrates a caller-owned failure predicate evaluated by QSim:
+
+```sh
+q9x shrink --example measured-one --seed 42 --report shrink.tex
+```
+
+The predicate is "the first classical measurement bit is true". The oracle returns FAIL while that predicate remains true, PASS when it no longer holds, and INCONCLUSIVE if QSim cannot evaluate the candidate. QShrink removes unrelated work and reindexes unused qubits while preserving the predicate. This is a deterministic demonstration of the oracle contract, not a claim that a simulator bug was discovered.
 
 A separate optimization workflow uses the pinned QOpt/QProof catalog:
 
@@ -69,6 +77,7 @@ QReport defaults to quantikz and physics. Select braket instead by using the QRe
 - QSim owns execution and backend dispatch.
 - QReport owns LaTeX generation.
 - QOpt owns candidate generation; its pinned QProof catalog supplies proof-rule metadata.
+- QShrink owns reduction and minimization guarantees; q9x supplies the failure oracle, implemented with QSim trajectory execution.
 - QProof's Lean theorems remain the mathematical proof authority; QOpt exposes the pinned catalog's verified status and context theorem references.
 - q9x owns argument parsing and workflow composition only.
 
@@ -76,4 +85,4 @@ The CLI does not silently fall back to a different backend, change exactness, or
 
 ## Scope and next integrations
 
-This is still an early vertical slice, not the complete platform interface. Next steps are to add stable artifact adapters, connect QShrink through a real caller-owned failure oracle, add explicit external QCUDA selection, and introduce a documented circuit interchange format before arbitrary file input. QOrchestrator and the Python SDK remain later stages.
+This is still an early vertical slice, not the complete platform interface. Next steps are to add stable artifact adapters, add explicit external QCUDA selection, and introduce a documented circuit interchange format before arbitrary file input. QOrchestrator and the Python SDK remain later stages.
