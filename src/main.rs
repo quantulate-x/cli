@@ -595,8 +595,8 @@ mod tests {
 
         assert!(tex.contains("Predicate: the first classical measurement bit is true"));
         assert!(tex.contains("Reduction summary"));
-        assert!(tex.contains(r"\\usepackage{quantikz}"));
-        assert!(tex.matches(r"\\begin{quantikz}").count() >= 2);
+        assert!(tex.contains(r"\usepackage{quantikz}"));
+        assert!(tex.matches(r"\begin{quantikz}").count() >= 2);
     }
 
     #[test]
