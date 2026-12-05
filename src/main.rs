@@ -336,7 +336,6 @@ is specified."
     );
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
