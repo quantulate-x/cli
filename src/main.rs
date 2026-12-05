@@ -1,15 +1,15 @@
 use std::{env, error::Error, fmt, fs, path::PathBuf, process};
 
-use quantulate_x_qci::{Circuit, Control, Gate, GateOperation, Operation};
+use quosep_qci::{Circuit, Control, Gate, GateOperation, Operation};
 #[cfg(feature = "cuda")]
-use quantulate_x_qcuda::CudaBackend;
-use quantulate_x_qopt::{ProofCatalog, generate_candidates};
-use quantulate_x_qplanner::{BackendSelection, Planner};
-use quantulate_x_qreport::{
+use quosep_qcuda::CudaBackend;
+use quosep_qopt::{ProofCatalog, generate_candidates};
+use quosep_qplanner::{BackendSelection, Planner};
+use quosep_qreport::{
     LatexConfig, execution_report, optimization_report, render, shrink_report,
 };
-use quantulate_x_qshrink::{OracleOutcome, ShrinkConfig, ShrinkRequest, ShrinkResult, shrink};
-use quantulate_x_qsim::{
+use quosep_qshrink::{OracleOutcome, ShrinkConfig, ShrinkRequest, ShrinkResult, shrink};
+use quosep_qsim::{
     BackendId, BackendRegistry, ExecutionMode, ExecutionRequest, ShotOutput, run_trajectory,
 };
 
@@ -66,7 +66,7 @@ impl Mode {
 
 fn main() {
     if let Err(error) = run() {
-        eprintln!("q9x: {error}");
+        eprintln!("quosep: {error}");
         process::exit(2);
     }
 }
@@ -83,7 +83,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         return Ok(());
     }
     if command == "--version" || command == "-V" {
-        println!("q9x {}", env!("CARGO_PKG_VERSION"));
+        println!("quosep {}", env!("CARGO_PKG_VERSION"));
         return Ok(());
     }
 
@@ -99,7 +99,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         return Err(Box::new(CliError(format!("unknown command '{command}'"))));
     }
     if command == "optimize" && optimize_subcommand.as_deref() != Some("propose") {
-        return Err(Box::new(CliError("expected 'q9x optimize propose'".into())));
+        return Err(Box::new(CliError("expected 'quosep optimize propose'".into())));
     }
 
     let mut example = None;
@@ -263,7 +263,7 @@ fn run() -> Result<(), Box<dyn Error>> {
             registry.register(id.clone(), CudaBackend::new(0)?)?;
             #[cfg(not(feature = "cuda"))]
             return Err(Box::new(CliError(
-                "CUDA backend requested; rebuild q9x with --features cuda".into(),
+                "CUDA backend requested; rebuild quosep with --features cuda".into(),
             )));
         }
         BackendSelection::Explicit(id)
@@ -367,22 +367,22 @@ fn bell_circuit(mode: Mode) -> Circuit {
 
 fn print_help() {
     println!(
-        "Quantulate-X q9x
+        "Quosep quosep
 
 USAGE:
-  q9x validate --example bell
-  q9x run --example bell [--mode statevector|trajectory|shots]
+  quosep validate --example bell
+  quosep run --example bell [--mode statevector|trajectory|shots]
       [--backend <id>] [--shots N] [--seed N] --report <path>
-  q9x optimize propose --example redundant-x --report proposals.tex
-  q9x shrink --example measured-one --seed 42 --report shrink.tex
+  quosep optimize propose --example redundant-x --report proposals.tex
+  quosep shrink --example measured-one --seed 42 --report shrink.tex
 
 EXAMPLES:
-  q9x validate --example bell
-  q9x run --example bell --mode shots --shots 1000 --seed 42 --report bell.tex
-  q9x run --example bell --mode statevector --report bell-state.tex
-  q9x run --example bell --mode statevector --backend cpu.statevector --report explicit.tex
-  q9x optimize propose --example redundant-x --report proposals.tex
-  q9x shrink --example measured-one --seed 42 --report shrink.tex
+  quosep validate --example bell
+  quosep run --example bell --mode shots --shots 1000 --seed 42 --report bell.tex
+  quosep run --example bell --mode statevector --report bell-state.tex
+  quosep run --example bell --mode statevector --backend cpu.statevector --report explicit.tex
+  quosep optimize propose --example redundant-x --report proposals.tex
+  quosep shrink --example measured-one --seed 42 --report shrink.tex
 
 The initial CLI ships a built-in Bell circuit, a redundant-X optimization fixture,
 and a measurement-predicate shrinking fixture.
@@ -394,8 +394,8 @@ interchange contract is specified."
 #[cfg(test)]
 mod tests {
     use super::*;
-    use quantulate_x_qshrink::CompletionStatus;
-    use quantulate_x_qsim::ExecutionOutput;
+    use quosep_qshrink::CompletionStatus;
+    use quosep_qsim::ExecutionOutput;
 
     #[test]
     fn qshrink_preserves_the_measurement_predicate_and_removes_unrelated_work() {
