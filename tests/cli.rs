@@ -50,3 +50,38 @@ fn run_command_executes_and_writes_a_latex_report() {
     assert!(tex.contains(r"\begin{quantikz}"));
     fs::remove_file(report_path).expect("temporary report should be removable");
 }
+
+
+#[test]
+fn optimize_propose_command_writes_qproof_backed_proposals() {
+    let report_path = std::env::temp_dir().join(format!("q9x-opt-{}.tex", std::process::id()));
+    let output = Command::new(env!("CARGO_BIN_EXE_q9x"))
+        .args([
+            "optimize",
+            "propose",
+            "--example",
+            "redundant-x",
+            "--report",
+        ])
+        .arg(&report_path)
+        .output()
+        .expect("q9x binary should start");
+
+    assert!(
+        output.status.success(),
+        "q9x failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("proposals: 1"));
+    assert!(stdout.contains("pauli.x.involution"));
+    assert!(stdout.contains("local=Verified"));
+    assert!(stdout.contains("circuit-context=Verified"));
+
+    let tex = fs::read_to_string(&report_path).expect("q9x should write the proposal report");
+    assert!(tex.contains("QProof"));
+    assert!(tex.contains("pauli.x.involution"));
+    assert!(tex.contains("QuantulateX.QProof.pauliXRule_sound"));
+    assert!(tex.contains("proposal-only"));
+    fs::remove_file(report_path).expect("temporary report should be removable");
+}
