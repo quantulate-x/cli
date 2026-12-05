@@ -15,4 +15,5 @@ path = "src/main.rs"
 quantulate-x-qci = { git = "https://github.com/quantulate-x/qci", rev = "b2e271783bd74fdbdab45001892e1e78ffbc14de", default-features = false }
 quantulate-x-qsim = { git = "https://github.com/quantulate-x/qsim", rev = "251b7bd139fe17531d204d025a7e97f5358f8c30" }
 quantulate-x-qplanner = { git = "https://github.com/quantulate-x/qplanner", rev = "bcb4d6e2caab47385b36f588402a4ce4cb9a6c6e" }
+quantulate-x-qopt = { git = "https://github.com/quantulate-x/qopt", rev = "7d7fb874605c01dc0bf2a514975b6329aa548938" }
 quantulate-x-qreport = { git = "https://github.com/quantulate-x/qreport", rev = "0431e8592a2740c02d93b56b278ce939891d316b" }
