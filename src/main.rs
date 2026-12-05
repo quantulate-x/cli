@@ -1,6 +1,8 @@
 use std::{env, error::Error, fmt, fs, path::PathBuf, process};
 
 use quantulate_x_qci::{Circuit, Control, Gate, GateOperation, Operation};
+#[cfg(feature = "cuda")]
+use quantulate_x_qcuda::CudaBackend;
 use quantulate_x_qopt::{OptimizationResult, ProofCatalog, generate_candidates};
 use quantulate_x_qplanner::{BackendSelection, Planner};
 use quantulate_x_qreport::{
@@ -11,8 +13,6 @@ use quantulate_x_qsim::{
     BackendId, BackendRegistry, ExecutionMode, ExecutionOutput, ExecutionRequest, ShotOutput,
     run_trajectory,
 };
-#[cfg(feature = "cuda")]
-use quantulate_x_qcuda::CudaBackend;
 
 #[derive(Debug)]
 struct CliError(String);
@@ -240,7 +240,9 @@ fn run() -> Result<(), Box<dyn Error>> {
     }
 
     if backend_name.is_some() && command != "run" {
-        return Err(Box::new(CliError("--backend is only valid with the run command".into())));
+        return Err(Box::new(CliError(
+            "--backend is only valid with the run command".into(),
+        )));
     }
 
     let request = mode.request(shots, seed);
