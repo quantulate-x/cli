@@ -1,0 +1,332 @@
+use std::{env, error::Error, fmt, fs, path::PathBuf, process};
+
+use quantulate_x_qci::{Circuit, Control, Gate, GateOperation, Operation};
+use quantulate_x_qplanner::{BackendSelection, Planner};
+use quantulate_x_qreport::{
+    Block, CircuitCell, CircuitDiagram, LatexConfig, Report, Section, Table, render,
+};
+use quantulate_x_qsim::{
+    BackendRegistry, ExecutionMode, ExecutionOutput, ExecutionRequest, ShotOutput,
+};
+
+#[derive(Debug)]
+struct CliError(String);
+
+impl fmt::Display for CliError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.0)
+    }
+}
+
+impl Error for CliError {}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Mode {
+    StateVector,
+    Trajectory,
+    Shots,
+}
+
+impl Mode {
+    fn parse(value: &str) -> Result<Self, CliError> {
+        match value {
+            "statevector" => Ok(Self::StateVector),
+            "trajectory" => Ok(Self::Trajectory),
+            "shots" => Ok(Self::Shots),
+            _ => Err(CliError(format!(
+                "unknown mode '{value}'; expected statevector, trajectory, or shots"
+            ))),
+        }
+    }
+
+    fn request(self, shots: usize, seed: u64) -> ExecutionRequest {
+        let mode = match self {
+            Self::StateVector => ExecutionMode::StateVector,
+            Self::Trajectory => ExecutionMode::Trajectory,
+            Self::Shots => ExecutionMode::Shots {
+                shots,
+                output: ShotOutput::AggregatedCounts,
+            },
+        };
+        ExecutionRequest::new(mode, seed)
+    }
+
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::StateVector => "statevector",
+            Self::Trajectory => "trajectory",
+            Self::Shots => "shots",
+        }
+    }
+}
+
+fn main() {
+    if let Err(error) = run() {
+        eprintln!("q9x: {error}");
+        process::exit(2);
+    }
+}
+
+fn run() -> Result<(), Box<dyn Error>> {
+    let mut args = env::args().skip(1);
+    let Some(command) = args.next() else {
+        print_help();
+        return Ok(());
+    };
+
+    if command == "--help" || command == "-h" {
+        print_help();
+        return Ok(());
+    }
+    if command == "--version" || command == "-V" {
+        println!("q9x {}", env!("CARGO_PKG_VERSION"));
+        return Ok(());
+    }
+
+    if command != "validate" && command != "run" {
+        return Err(Box::new(CliError(format!("unknown command '{command}'"))));
+    }
+
+    let mut example = None;
+    let mut mode = Mode::Shots;
+    let mut shots = 1_000_usize;
+    let mut seed = 42_u64;
+    let mut report_path: Option<PathBuf> = None;
+
+    while let Some(argument) = args.next() {
+        match argument.as_str() {
+            "--example" => example = args.next(),
+            "--mode" => {
+                let value = args
+                    .next()
+                    .ok_or_else(|| CliError("--mode requires a value".into()))?;
+                mode = Mode::parse(&value)?;
+            }
+            "--shots" => {
+                let value = args
+                    .next()
+                    .ok_or_else(|| CliError("--shots requires a value".into()))?;
+                shots = value
+                    .parse()
+                    .map_err(|_| CliError(format!("invalid shot count '{value}'")))?;
+            }
+            "--seed" => {
+                let value = args
+                    .next()
+                    .ok_or_else(|| CliError("--seed requires a value".into()))?;
+                seed = value
+                    .parse()
+                    .map_err(|_| CliError(format!("invalid seed '{value}'")))?;
+            }
+            "--report" => {
+                report_path = Some(PathBuf::from(
+                    args.next()
+                        .ok_or_else(|| CliError("--report requires a path".into()))?,
+                ));
+            }
+            "--help" | "-h" => {
+                print_help();
+                return Ok(());
+            }
+            unknown => return Err(Box::new(CliError(format!("unknown argument '{unknown}'")))),
+        }
+    }
+
+    let example = example.ok_or_else(|| CliError("provide --example bell".into()))?;
+    if example != "bell" {
+        return Err(Box::new(CliError(format!(
+            "unknown example '{example}'; currently available: bell"
+        ))));
+    }
+    if command == "run" && mode == Mode::Shots && shots == 0 {
+        return Err(Box::new(CliError("--shots must be greater than zero".into())));
+    }
+
+    let circuit = bell_circuit(mode);
+    circuit.validate()?;
+
+    if command == "validate" {
+        println!(
+            "QCI {} circuit valid: example={example}, qubits={}, operations={}",
+            circuit.ir_version,
+            circuit.num_qubits,
+            circuit.operations.len()
+        );
+        return Ok(());
+    }
+
+    let request = mode.request(shots, seed);
+    let plan = Planner::new().plan(&circuit, request, BackendSelection::Auto)?;
+    let registry = BackendRegistry::new();
+    let output = registry.execute_by_id(&plan.backend, &circuit, plan.request)?;
+
+    println!("backend: {}", plan.backend.as_str());
+    println!("selection: {:?} ({:?})", plan.selection, plan.reason);
+    println!("mode: {}", mode.as_str());
+    println!("result: {output:#?}");
+
+    let report_path = report_path.ok_or_else(|| {
+        CliError("run requires --report <path> to write the LaTeX report".into())
+    })?;
+    let report = build_report(&example, mode, seed, &circuit, &plan, &output);
+    let tex = render(&report, LatexConfig::default())?;
+    fs::write(&report_path, tex)?;
+    println!("report: {}", report_path.display());
+
+    Ok(())
+}
+
+fn bell_circuit(mode: Mode) -> Circuit {
+    let mut circuit = Circuit::new(2);
+
+    circuit.operations.push(Operation::Gate(GateOperation::new(
+        Gate::H,
+        vec![0],
+    )));
+
+    let mut controlled_x = GateOperation::new(Gate::X, vec![1]);
+    controlled_x.controls.push(Control {
+        qubit: 0,
+        value: true,
+    });
+    circuit.operations.push(Operation::Gate(controlled_x));
+
+    if mode != Mode::StateVector {
+        circuit.num_clbits = 2;
+        circuit.operations.push(Operation::Measure {
+            qubit: 0,
+            target: 0,
+            op_id: Some("measure-q0".into()),
+        });
+        circuit.operations.push(Operation::Measure {
+            qubit: 1,
+            target: 1,
+            op_id: Some("measure-q1".into()),
+        });
+    }
+
+    circuit
+}
+
+fn build_report(
+    example: &str,
+    mode: Mode,
+    seed: u64,
+    circuit: &Circuit,
+    plan: &quantulate_x_qplanner::ExecutionPlan,
+    output: &ExecutionOutput,
+) -> Report {
+    let metadata = Table::new(
+        vec!["Field".into(), "Value".into()],
+        vec![
+            vec!["Example".into(), example.into()],
+            vec!["QCI version".into(), circuit.ir_version.clone()],
+            vec!["Backend".into(), plan.backend.as_str().into()],
+            vec!["Selection".into(), format!("{:?}", plan.reason)],
+            vec!["Execution mode".into(), mode.as_str().into()],
+            vec!["Seed".into(), seed.to_string()],
+            vec!["Operations".into(), circuit.operations.len().to_string()],
+        ],
+    );
+
+    let result_text = format!("{output:#?}");
+    Report {
+        title: format!("Quantulate-X execution report: {example}"),
+        authors: vec!["Quantulate-X".into()],
+        abstract_text: Some(
+            "Generated by q9x from a validated QCI circuit, an explainable QPlanner execution plan, and a QSim result."
+                .into(),
+        ),
+        sections: vec![
+            Section::new("Execution metadata").with_block(Block::Table(metadata)),
+            Section::new("Circuit").with_block(Block::Circuit(circuit_diagram(circuit))),
+            Section::new("Execution result").with_block(Block::Paragraph(result_text)),
+        ],
+        ..Report::default()
+    }
+}
+
+fn circuit_diagram(circuit: &Circuit) -> CircuitDiagram {
+    let mut columns = Vec::with_capacity(circuit.operations.len());
+
+    for operation in &circuit.operations {
+        let mut column = vec![CircuitCell::Wire; circuit.num_qubits as usize];
+        match operation {
+            Operation::Gate(gate) if gate.targets.len() == 2 => {
+                let first = gate.targets[0] as usize;
+                let second = gate.targets[1] as usize;
+                match gate.gate {
+                    Gate::Cz => {
+                        column[first] = CircuitCell::ControlZ { offset: second as isize - first as isize };
+                        column[second] = CircuitCell::ControlZTarget;
+                    }
+                    Gate::Swap => {
+                        column[first] = CircuitCell::Swap { offset: second as isize - first as isize };
+                        column[second] = CircuitCell::SwapTarget;
+                    }
+                    _ => {
+                        column[first] = CircuitCell::Gate(format!("{:?}", gate.gate));
+                        column[second] = CircuitCell::Gate(format!("{:?}", gate.gate));
+                    }
+                }
+            }
+            Operation::Gate(gate) if !gate.targets.is_empty() => {
+                let target = gate.targets[0] as usize;
+                for control in &gate.controls {
+                    let control_index = control.qubit as usize;
+                    column[control_index] = CircuitCell::Control {
+                        offset: target as isize - control_index as isize,
+                    };
+                }
+                column[target] = if !gate.controls.is_empty() && gate.gate == Gate::X {
+                    CircuitCell::Target
+                } else {
+                    CircuitCell::Gate(format!("{:?}", gate.gate))
+                };
+            }
+            Operation::Measure { qubit, .. } => {
+                column[*qubit as usize] = CircuitCell::Measure;
+            }
+            Operation::Reset { qubit, .. } => {
+                column[*qubit as usize] = CircuitCell::Gate("Reset".into());
+            }
+            Operation::Barrier { qubits, .. } => {
+                if qubits.is_empty() {
+                    column.fill(CircuitCell::Barrier);
+                } else {
+                    for qubit in qubits {
+                        column[*qubit as usize] = CircuitCell::Barrier;
+                    }
+                }
+            }
+        }
+        columns.push(column);
+    }
+
+    CircuitDiagram::new(
+        (0..circuit.num_qubits)
+            .map(|index| format!("q_{index}"))
+            .collect(),
+        columns,
+    )
+}
+
+fn print_help() {
+    println!(
+        "Quantulate-X q9x
+
+USAGE:
+  q9x validate --example bell
+  q9x run --example bell [--mode statevector|trajectory|shots]
+      [--shots N] [--seed N] --report <path>
+
+EXAMPLES:
+  q9x validate --example bell
+  q9x run --example bell --mode shots --shots 1000 --seed 42 --report bell.tex
+  q9x run --example bell --mode statevector --report bell-state.tex
+
+The initial CLI ships a built-in Bell circuit. Arbitrary circuit file input
+is intentionally deferred until a versioned non-JSON interchange contract
+is specified."
+    );
+}
