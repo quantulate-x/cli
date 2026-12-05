@@ -51,7 +51,6 @@ fn run_command_executes_and_writes_a_latex_report() {
     fs::remove_file(report_path).expect("temporary report should be removable");
 }
 
-
 #[test]
 fn optimize_propose_command_writes_qproof_backed_proposals() {
     let report_path = std::env::temp_dir().join(format!("q9x-opt-{}.tex", std::process::id()));
