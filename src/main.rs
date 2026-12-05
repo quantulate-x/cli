@@ -1,8 +1,8 @@
 use std::{env, error::Error, fmt, fs, path::PathBuf, process};
 
 use quantulate_x_qci::{Circuit, Control, Gate, GateOperation, Operation};
+use quantulate_x_qopt::{OptimizationResult, ProofCatalog, generate_candidates};
 use quantulate_x_qplanner::{BackendSelection, Planner};
-use quantulate_x_qopt::{generate_candidates, OptimizationResult, ProofCatalog};
 use quantulate_x_qreport::{
     Block, CircuitCell, CircuitDiagram, LatexConfig, Report, Section, Table, render,
 };
@@ -144,9 +144,8 @@ fn run() -> Result<(), Box<dyn Error>> {
         }
     }
 
-    let example = example.ok_or_else(|| {
-        CliError("provide --example bell or --example redundant-x".into())
-    })?;
+    let example = example
+        .ok_or_else(|| CliError("provide --example bell or --example redundant-x".into()))?;
 
     if command == "optimize" {
         if example != "redundant-x" {
@@ -169,9 +168,8 @@ fn run() -> Result<(), Box<dyn Error>> {
                 candidate.source_indices
             );
         }
-        let report_path = report_path.ok_or_else(|| {
-            CliError("optimize propose requires --report <path>".into())
-        })?;
+        let report_path = report_path
+            .ok_or_else(|| CliError("optimize propose requires --report <path>".into()))?;
         let report = build_optimization_report(&circuit, &result);
         let tex = render(&report, LatexConfig::default())?;
         fs::write(&report_path, tex)?;
