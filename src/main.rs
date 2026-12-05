@@ -3,7 +3,7 @@ use std::{env, error::Error, fmt, fs, path::PathBuf, process};
 use quantulate_x_qci::{Circuit, Control, Gate, GateOperation, Operation};
 #[cfg(feature = "cuda")]
 use quantulate_x_qcuda::CudaBackend;
-use quantulate_x_qopt::{OptimizationResult, ProofCatalog, generate_candidates};
+use quantulate_x_qopt::{ProofCatalog, generate_candidates};
 use quantulate_x_qplanner::{BackendSelection, Planner};
 use quantulate_x_qreport::{
     LatexConfig, execution_report, optimization_report, render, shrink_report,
@@ -328,58 +328,6 @@ fn redundant_x_circuit() -> Circuit {
     circuit.operations.push(Operation::Gate(first));
     circuit.operations.push(Operation::Gate(second));
     circuit
-}
-
-fn build_optimization_report(circuit: &Circuit, result: &OptimizationResult) -> Report {
-    let rows = result
-        .candidates
-        .iter()
-        .map(|candidate| {
-            let fingerprint = candidate
-                .fingerprint
-                .iter()
-                .map(|byte| format!("{byte:02x}"))
-                .collect::<String>();
-            vec![
-                candidate.rule_id.stable_name().into(),
-                format!("{:?}", candidate.local_proof_status),
-                format!("{:?}", candidate.circuit_context_proof_status),
-                format!("{:?}", candidate.source_indices),
-                candidate.theorem_ref.into(),
-                fingerprint,
-            ]
-        })
-        .collect();
-    let candidates = Table::new(
-        vec![
-            "Rule".into(),
-            "Local proof".into(),
-            "Circuit proof".into(),
-            "Source indices".into(),
-            "Theorem".into(),
-            "Fingerprint".into(),
-        ],
-        rows,
-    );
-    Report {
-        title: "Quantulate-X optimization proposals".into(),
-        authors: vec!["Quantulate-X".into()],
-        abstract_text: Some(
-            "QOpt generated proof-aware rewrite proposals using the pinned QProof catalog. Proposals are not applied to the input circuit.".into(),
-        ),
-        sections: vec![
-            Section::new("Proof catalog").with_block(Block::Paragraph(format!(
-                "Catalog revision: {}. The catalog metadata is backed by the QProof source revision pinned by QOpt.",
-                result.proof_catalog_revision
-            ))),
-            Section::new("Input circuit").with_block(Block::Circuit(circuit_diagram(circuit))),
-            Section::new("Rewrite proposals").with_block(Block::Table(candidates)),
-            Section::new("Application status").with_block(Block::Paragraph(
-                "QOpt v1 is proposal-only. No candidate was applied and the input QCI circuit remains unchanged.".into(),
-            )),
-        ],
-        ..Report::default()
-    }
 }
 
 fn bell_circuit(mode: Mode) -> Circuit {
