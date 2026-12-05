@@ -1,10 +1,10 @@
-# Quantulate-X CLI — q9x
+# Quosep CLI — quosep
 
-This repository provides the `q9x` command-line entry point. It composes the platform's existing libraries; it does not reimplement circuit semantics, planning, execution, or report rendering.
+This repository provides the `quosep` command-line entry point. It composes the platform's existing libraries; it does not reimplement circuit semantics, planning, execution, or report rendering.
 
 ## Status
 
-QCI → QPlanner → QSim → QReport execution, QOpt → QProof proposal generation, QShrink → QSim failure-oracle reduction, and optional explicit QCUDA registration are implemented. Formatting, Clippy with warnings denied (including all-feature compilation), unit tests, and command-level end-to-end tests pass in [CI run 47486413291](https://github.com/quantulate-x/cli/actions/runs/47486413291). CUDA hardware execution remains unverified; circuit inputs are currently built-in fixtures, not arbitrary files.
+QCI → QPlanner → QSim → QReport execution, QOpt → QProof proposal generation, QShrink → QSim failure-oracle reduction, and optional explicit QCUDA registration are implemented. Formatting, Clippy with warnings denied (including all-feature compilation), unit tests, and command-level end-to-end tests pass in [CI run 47486413291](https://github.com/quosep/cli/actions/runs/47486413291). CUDA hardware execution remains unverified; circuit inputs are currently built-in fixtures, not arbitrary files.
 
 ## Current integration milestone
 
@@ -20,7 +20,7 @@ The first execution workflow is:
 A separate shrinking workflow demonstrates a caller-owned failure predicate evaluated by QSim:
 
 ```sh
-q9x shrink --example measured-one --seed 42 --report shrink.tex
+quosep shrink --example measured-one --seed 42 --report shrink.tex
 ```
 
 The predicate is "the first classical measurement bit is true". The oracle returns FAIL while that predicate remains true, PASS when it no longer holds, and INCONCLUSIVE if QSim cannot evaluate the candidate. QShrink removes unrelated work and reindexes unused qubits while preserving the predicate. This is a deterministic demonstration of the oracle contract, not a claim that a simulator bug was discovered.
@@ -28,7 +28,7 @@ The predicate is "the first classical measurement bit is true". The oracle retur
 A separate optimization workflow uses the pinned QOpt/QProof catalog:
 
 ```sh
-q9x optimize propose --example redundant-x --report proposals.tex
+quosep optimize propose --example redundant-x --report proposals.tex
 ```
 
 It emits a deterministic `pauli.x.involution` proposal with local and circuit-context proof status and theorem metadata. It does not apply the candidate or mutate the source circuit.
@@ -47,31 +47,31 @@ cargo test --all-targets
 Validate the built-in example:
 
 ```sh
-q9x validate --example bell
+quosep validate --example bell
 ```
 
 Run aggregated stabilizer shots and write a LaTeX report:
 
 ```sh
-q9x run --example bell --mode shots --shots 1000 --seed 42 --report bell.tex
+quosep run --example bell --mode shots --shots 1000 --seed 42 --report bell.tex
 ```
 
 Run the unitary circuit through the dense state-vector reference backend:
 
 ```sh
-q9x run --example bell --mode statevector --report bell-state.tex
+quosep run --example bell --mode statevector --report bell-state.tex
 ```
 
 Run one seeded measurement trajectory:
 
 ```sh
-q9x run --example bell --mode trajectory --seed 42 --report bell-trajectory.tex
+quosep run --example bell --mode trajectory --seed 42 --report bell-trajectory.tex
 ```
 
 Explicitly select a built-in CPU backend (automatic selection is the default):
 
 ```sh
-q9x run --example bell --mode statevector --backend cpu.statevector --report explicit.tex
+quosep run --example bell --mode statevector --backend cpu.statevector --report explicit.tex
 ```
 
 Optional NVIDIA CUDA backend (requires a compatible NVIDIA driver and NVRTC runtime):
@@ -88,12 +88,12 @@ QReport defaults to quantikz and physics. Select braket instead by using the QRe
 
 - QCI owns the canonical circuit model and structural validation.
 - QPlanner owns circuit profiling and backend selection.
-- QSim owns execution and backend dispatch; q9x passes explicit backend IDs through QPlanner and QSim without fallback.
+- QSim owns execution and backend dispatch; quosep passes explicit backend IDs through QPlanner and QSim without fallback.
 - QReport owns LaTeX generation and the optional typed adapters for QCI, QSim, QPlanner, QOpt, and QShrink.
 - QOpt owns candidate generation; its pinned QProof catalog supplies proof-rule metadata.
-- QShrink owns reduction and minimization guarantees; q9x supplies the failure oracle, implemented with QSim trajectory execution.
+- QShrink owns reduction and minimization guarantees; quosep supplies the failure oracle, implemented with QSim trajectory execution.
 - QProof's Lean theorems remain the mathematical proof authority; QOpt exposes the pinned catalog's verified status and context theorem references.
-- q9x owns argument parsing and workflow composition only.
+- quosep owns argument parsing and workflow composition only.
 
 The CLI does not silently fall back to a different backend, change exactness, or reinterpret a failed execution as a successful report.
 
