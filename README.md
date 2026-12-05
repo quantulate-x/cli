@@ -4,7 +4,7 @@ This repository provides the `q9x` command-line entry point. It composes the pla
 
 ## Status
 
-QCI → QPlanner → QSim → QReport execution, QOpt → QProof proposal generation, QShrink → QSim failure-oracle reduction, and optional explicit QCUDA registration are implemented. Formatting, Clippy with warnings denied (including all-feature compilation), unit tests, and command-level end-to-end tests pass in [CI run 47485644469](https://github.com/quantulate-x/cli/actions/runs/47485644469). CUDA hardware execution remains unverified; circuit inputs are currently built-in fixtures, not arbitrary files.
+QCI → QPlanner → QSim → QReport execution, QOpt → QProof proposal generation, QShrink → QSim failure-oracle reduction, and optional explicit QCUDA registration are implemented. Formatting, Clippy with warnings denied (including all-feature compilation), unit tests, and command-level end-to-end tests pass in [CI run 47486279787](https://github.com/quantulate-x/cli/actions/runs/47486279787). CUDA hardware execution remains unverified; circuit inputs are currently built-in fixtures, not arbitrary files.
 
 ## Current integration milestone
 
@@ -14,7 +14,7 @@ The first execution workflow is:
 2. Validate it through QCI.
 3. Ask QPlanner for a deterministic plan that preserves the requested execution mode.
 4. Execute the selected backend through QSim's registry.
-5. Assemble an execution report and quantikz diagram with QReport.
+5. Pass the typed circuit, plan, and execution output to QReport's `platform-adapters` feature, which assembles the execution report and quantikz diagram.
 6. Write the generated LaTeX source to the requested path.
 
 A separate shrinking workflow demonstrates a caller-owned failure predicate evaluated by QSim:
@@ -89,7 +89,7 @@ QReport defaults to quantikz and physics. Select braket instead by using the QRe
 - QCI owns the canonical circuit model and structural validation.
 - QPlanner owns circuit profiling and backend selection.
 - QSim owns execution and backend dispatch; q9x passes explicit backend IDs through QPlanner and QSim without fallback.
-- QReport owns LaTeX generation.
+- QReport owns LaTeX generation and the optional typed adapters for QCI, QSim, QPlanner, QOpt, and QShrink.
 - QOpt owns candidate generation; its pinned QProof catalog supplies proof-rule metadata.
 - QShrink owns reduction and minimization guarantees; q9x supplies the failure oracle, implemented with QSim trajectory execution.
 - QProof's Lean theorems remain the mathematical proof authority; QOpt exposes the pinned catalog's verified status and context theorem references.
@@ -99,4 +99,4 @@ The CLI does not silently fall back to a different backend, change exactness, or
 
 ## Scope and next integrations
 
-This is still an early vertical slice, not the complete platform interface. Next steps are to add stable artifact adapters, validate QCUDA on real hardware and measure it against CPU reference execution, and introduce a documented circuit interchange format before arbitrary file input. QOrchestrator and the Python SDK remain later stages.
+This is still an early vertical slice, not the complete platform interface. Next steps are to define stable versioned artifact schemas across process/language boundaries, validate QCUDA on real hardware and measure it against CPU reference execution, and introduce a documented circuit interchange format before arbitrary file input. QOrchestrator and the Python SDK remain later stages.
