@@ -10,8 +10,7 @@ use quantulate_x_qreport::{
 };
 use quantulate_x_qshrink::{OracleOutcome, ShrinkConfig, ShrinkRequest, ShrinkResult, shrink};
 use quantulate_x_qsim::{
-    BackendId, BackendRegistry, ExecutionMode, ExecutionRequest, ShotOutput,
-    run_trajectory,
+    BackendId, BackendRegistry, ExecutionMode, ExecutionRequest, ShotOutput, run_trajectory,
 };
 
 #[derive(Debug)]
