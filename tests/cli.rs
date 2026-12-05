@@ -2,14 +2,14 @@ use std::{fs, process::Command};
 
 #[test]
 fn validate_command_checks_the_builtin_bell_circuit() {
-    let output = Command::new(env!("CARGO_BIN_EXE_q9x"))
+    let output = Command::new(env!("CARGO_BIN_EXE_quosep"))
         .args(["validate", "--example", "bell"])
         .output()
-        .expect("q9x binary should start");
+        .expect("quosep binary should start");
 
     assert!(
         output.status.success(),
-        "q9x failed: {}",
+        "quosep failed: {}",
         String::from_utf8_lossy(&output.stderr)
     );
     assert!(String::from_utf8_lossy(&output.stdout).contains("QCI 1.0 circuit valid"));
@@ -17,8 +17,8 @@ fn validate_command_checks_the_builtin_bell_circuit() {
 
 #[test]
 fn run_command_executes_and_writes_a_latex_report() {
-    let report_path = std::env::temp_dir().join(format!("q9x-report-{}.tex", std::process::id()));
-    let output = Command::new(env!("CARGO_BIN_EXE_q9x"))
+    let report_path = std::env::temp_dir().join(format!("quosep-report-{}.tex", std::process::id()));
+    let output = Command::new(env!("CARGO_BIN_EXE_quosep"))
         .args([
             "run",
             "--example",
@@ -33,18 +33,18 @@ fn run_command_executes_and_writes_a_latex_report() {
         ])
         .arg(&report_path)
         .output()
-        .expect("q9x binary should start");
+        .expect("quosep binary should start");
 
     assert!(
         output.status.success(),
-        "q9x failed: {}",
+        "quosep failed: {}",
         String::from_utf8_lossy(&output.stderr)
     );
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(stdout.contains("backend: cpu.stabilizer"));
     assert!(stdout.contains("report:"));
 
-    let tex = fs::read_to_string(&report_path).expect("q9x should write the report");
+    let tex = fs::read_to_string(&report_path).expect("quosep should write the report");
     assert!(tex.contains(r"\usepackage{quantikz}"));
     assert!(tex.contains(r"\usepackage{physics}"));
     assert!(tex.contains(r"\begin{quantikz}"));
@@ -53,8 +53,8 @@ fn run_command_executes_and_writes_a_latex_report() {
 
 #[test]
 fn optimize_propose_command_writes_qproof_backed_proposals() {
-    let report_path = std::env::temp_dir().join(format!("q9x-opt-{}.tex", std::process::id()));
-    let output = Command::new(env!("CARGO_BIN_EXE_q9x"))
+    let report_path = std::env::temp_dir().join(format!("quosep-opt-{}.tex", std::process::id()));
+    let output = Command::new(env!("CARGO_BIN_EXE_quosep"))
         .args([
             "optimize",
             "propose",
@@ -64,11 +64,11 @@ fn optimize_propose_command_writes_qproof_backed_proposals() {
         ])
         .arg(&report_path)
         .output()
-        .expect("q9x binary should start");
+        .expect("quosep binary should start");
 
     assert!(
         output.status.success(),
-        "q9x failed: {}",
+        "quosep failed: {}",
         String::from_utf8_lossy(&output.stderr)
     );
     let stdout = String::from_utf8_lossy(&output.stdout);
@@ -77,18 +77,18 @@ fn optimize_propose_command_writes_qproof_backed_proposals() {
     assert!(stdout.contains("local=Verified"));
     assert!(stdout.contains("circuit-context=Verified"));
 
-    let tex = fs::read_to_string(&report_path).expect("q9x should write the proposal report");
+    let tex = fs::read_to_string(&report_path).expect("quosep should write the proposal report");
     assert!(tex.contains("QProof"));
     assert!(tex.contains("pauli.x.involution"));
-    assert!(tex.contains(r"QuantulateX.QProof.pauliXRule\_sound"));
+    assert!(tex.contains(r"Quosep.QProof.pauliXRule\_sound"));
     assert!(tex.contains("proposal-only"));
     fs::remove_file(report_path).expect("temporary report should be removable");
 }
 
 #[test]
 fn shrink_command_preserves_the_predicate_and_writes_a_report() {
-    let report_path = std::env::temp_dir().join(format!("q9x-shrink-{}.tex", std::process::id()));
-    let output = Command::new(env!("CARGO_BIN_EXE_q9x"))
+    let report_path = std::env::temp_dir().join(format!("quosep-shrink-{}.tex", std::process::id()));
+    let output = Command::new(env!("CARGO_BIN_EXE_quosep"))
         .args([
             "shrink",
             "--example",
@@ -99,11 +99,11 @@ fn shrink_command_preserves_the_predicate_and_writes_a_report() {
         ])
         .arg(&report_path)
         .output()
-        .expect("q9x binary should start");
+        .expect("quosep binary should start");
 
     assert!(
         output.status.success(),
-        "q9x failed: {}",
+        "quosep failed: {}",
         String::from_utf8_lossy(&output.stderr)
     );
     let stdout = String::from_utf8_lossy(&output.stdout);
@@ -111,7 +111,7 @@ fn shrink_command_preserves_the_predicate_and_writes_a_report() {
     assert!(stdout.contains("operations: 3 -> 2"));
     assert!(stdout.contains("qubits: 2 -> 1"));
 
-    let tex = fs::read_to_string(&report_path).expect("q9x should write the shrink report");
+    let tex = fs::read_to_string(&report_path).expect("quosep should write the shrink report");
     assert!(tex.contains("caller-defined failure predicate"));
     assert!(tex.contains("Reduction trace"));
     assert!(tex.contains(r"\usepackage{quantikz}"));
@@ -120,8 +120,8 @@ fn shrink_command_preserves_the_predicate_and_writes_a_report() {
 
 #[test]
 fn run_command_honors_explicit_builtin_backend_selection() {
-    let report_path = std::env::temp_dir().join(format!("q9x-explicit-{}.tex", std::process::id()));
-    let output = Command::new(env!("CARGO_BIN_EXE_q9x"))
+    let report_path = std::env::temp_dir().join(format!("quosep-explicit-{}.tex", std::process::id()));
+    let output = Command::new(env!("CARGO_BIN_EXE_quosep"))
         .args([
             "run",
             "--example",
@@ -134,11 +134,11 @@ fn run_command_honors_explicit_builtin_backend_selection() {
         ])
         .arg(&report_path)
         .output()
-        .expect("q9x binary should start");
+        .expect("quosep binary should start");
 
     assert!(
         output.status.success(),
-        "q9x failed: {}",
+        "quosep failed: {}",
         String::from_utf8_lossy(&output.stderr)
     );
     assert!(String::from_utf8_lossy(&output.stdout).contains("backend: cpu.statevector"));
