@@ -4,7 +4,7 @@ This repository provides the `q9x` command-line entry point. It composes the pla
 
 ## Status
 
-Initial QCI → QPlanner → QSim → QReport execution, QOpt → QProof proposal generation, and QShrink → QSim failure-oracle workflows are implemented. Formatting, Clippy with warnings denied, unit tests, and command-level end-to-end tests pass in [CI run 47485392366](https://github.com/quantulate-x/cli/actions/runs/47485392366). Execution is CPU-only and circuit inputs are currently built-in fixtures, not arbitrary files.
+QCI → QPlanner → QSim → QReport execution, QOpt → QProof proposal generation, QShrink → QSim failure-oracle reduction, and optional explicit QCUDA registration are implemented. Formatting, Clippy with warnings denied (including all-feature compilation), unit tests, and command-level end-to-end tests pass in [CI run 47485644469](https://github.com/quantulate-x/cli/actions/runs/47485644469). CUDA hardware execution remains unverified; circuit inputs are currently built-in fixtures, not arbitrary files.
 
 ## Current integration milestone
 
@@ -68,13 +68,27 @@ Run one seeded measurement trajectory:
 q9x run --example bell --mode trajectory --seed 42 --report bell-trajectory.tex
 ```
 
+Explicitly select a built-in CPU backend (automatic selection is the default):
+
+```sh
+q9x run --example bell --mode statevector --backend cpu.statevector --report explicit.tex
+```
+
+Optional NVIDIA CUDA backend (requires a compatible NVIDIA driver and NVRTC runtime):
+
+```sh
+cargo run --release --features cuda -- run --example bell --mode statevector --backend nvidia.cuda.statevector --report cuda.tex
+```
+
+The CUDA feature is disabled by default. QCUDA supports state-vector execution only; QPlanner/QSim preflight rejects unsupported modes rather than falling back.
+
 QReport defaults to quantikz and physics. Select braket instead by using the QReport library configuration in a future library/API integration; the CLI currently uses the library defaults.
 
 ## Component boundaries
 
 - QCI owns the canonical circuit model and structural validation.
 - QPlanner owns circuit profiling and backend selection.
-- QSim owns execution and backend dispatch.
+- QSim owns execution and backend dispatch; q9x passes explicit backend IDs through QPlanner and QSim without fallback.
 - QReport owns LaTeX generation.
 - QOpt owns candidate generation; its pinned QProof catalog supplies proof-rule metadata.
 - QShrink owns reduction and minimization guarantees; q9x supplies the failure oracle, implemented with QSim trajectory execution.
@@ -85,4 +99,4 @@ The CLI does not silently fall back to a different backend, change exactness, or
 
 ## Scope and next integrations
 
-This is still an early vertical slice, not the complete platform interface. Next steps are to add stable artifact adapters, add explicit external QCUDA selection, and introduce a documented circuit interchange format before arbitrary file input. QOrchestrator and the Python SDK remain later stages.
+This is still an early vertical slice, not the complete platform interface. Next steps are to add stable artifact adapters, validate QCUDA on real hardware and measure it against CPU reference execution, and introduce a documented circuit interchange format before arbitrary file input. QOrchestrator and the Python SDK remain later stages.
