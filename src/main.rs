@@ -400,10 +400,10 @@ mod tests {
         let report = build_report("bell", Mode::Shots, 42, &circuit, &plan, &output);
         let tex = render(&report, LatexConfig::default()).expect("report should render");
 
-        assert!(tex.contains(r"\\usepackage{quantikz}"));
-        assert!(tex.contains(r"\\usepackage{physics}"));
-        assert!(tex.contains(r"\\begin{quantikz}"));
-        assert!(tex.contains(r"\\ctrl{1}"));
-        assert!(tex.contains(r"\\targ{}"));
+        assert!(tex.contains(r"\usepackage{quantikz}"));
+        assert!(tex.contains(r"\usepackage{physics}"));
+        assert!(tex.contains(r"\begin{quantikz}"));
+        assert!(tex.contains(r"\ctrl{1}"));
+        assert!(tex.contains(r"\targ{}"));
     }
 }
