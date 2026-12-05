@@ -5,9 +5,7 @@ use quosep_qci::{Circuit, Control, Gate, GateOperation, Operation};
 use quosep_qcuda::CudaBackend;
 use quosep_qopt::{ProofCatalog, generate_candidates};
 use quosep_qplanner::{BackendSelection, Planner};
-use quosep_qreport::{
-    LatexConfig, execution_report, optimization_report, render, shrink_report,
-};
+use quosep_qreport::{LatexConfig, execution_report, optimization_report, render, shrink_report};
 use quosep_qshrink::{OracleOutcome, ShrinkConfig, ShrinkRequest, ShrinkResult, shrink};
 use quosep_qsim::{
     BackendId, BackendRegistry, ExecutionMode, ExecutionRequest, ShotOutput, run_trajectory,
@@ -99,7 +97,9 @@ fn run() -> Result<(), Box<dyn Error>> {
         return Err(Box::new(CliError(format!("unknown command '{command}'"))));
     }
     if command == "optimize" && optimize_subcommand.as_deref() != Some("propose") {
-        return Err(Box::new(CliError("expected 'quosep optimize propose'".into())));
+        return Err(Box::new(CliError(
+            "expected 'quosep optimize propose'".into(),
+        )));
     }
 
     let mut example = None;
