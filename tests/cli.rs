@@ -17,7 +17,8 @@ fn validate_command_checks_the_builtin_bell_circuit() {
 
 #[test]
 fn run_command_executes_and_writes_a_latex_report() {
-    let report_path = std::env::temp_dir().join(format!("quosep-report-{}.tex", std::process::id()));
+    let report_path =
+        std::env::temp_dir().join(format!("quosep-report-{}.tex", std::process::id()));
     let output = Command::new(env!("CARGO_BIN_EXE_quosep"))
         .args([
             "run",
@@ -87,7 +88,8 @@ fn optimize_propose_command_writes_qproof_backed_proposals() {
 
 #[test]
 fn shrink_command_preserves_the_predicate_and_writes_a_report() {
-    let report_path = std::env::temp_dir().join(format!("quosep-shrink-{}.tex", std::process::id()));
+    let report_path =
+        std::env::temp_dir().join(format!("quosep-shrink-{}.tex", std::process::id()));
     let output = Command::new(env!("CARGO_BIN_EXE_quosep"))
         .args([
             "shrink",
@@ -120,7 +122,8 @@ fn shrink_command_preserves_the_predicate_and_writes_a_report() {
 
 #[test]
 fn run_command_honors_explicit_builtin_backend_selection() {
-    let report_path = std::env::temp_dir().join(format!("quosep-explicit-{}.tex", std::process::id()));
+    let report_path =
+        std::env::temp_dir().join(format!("quosep-explicit-{}.tex", std::process::id()));
     let output = Command::new(env!("CARGO_BIN_EXE_quosep"))
         .args([
             "run",
