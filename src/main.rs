@@ -177,7 +177,12 @@ fn run() -> Result<(), Box<dyn Error>> {
         );
         let report_path =
             report_path.ok_or_else(|| CliError("shrink requires --report <path>".into()))?;
-        let report = shrink_report(&original, &result, seed);
+        let report = shrink_report(
+            &original,
+            &result,
+            seed,
+            "the first classical measurement bit is true",
+        );
         let tex = render(&report, LatexConfig::default())?;
         fs::write(&report_path, tex)?;
         println!("report: {}", report_path.display());
@@ -411,7 +416,12 @@ mod tests {
     fn qshrink_report_contains_original_and_reduced_circuits() {
         let original = measured_one_circuit();
         let result = run_shrink_example(42).expect("the deterministic oracle should complete");
-        let report = shrink_report(&original, &result, 42);
+        let report = shrink_report(
+            &original,
+            &result,
+            42,
+            "the first classical measurement bit is true",
+        );
         let tex = render(&report, LatexConfig::default()).expect("report should render");
 
         assert!(tex.contains("Predicate: the first classical measurement bit is true"));
