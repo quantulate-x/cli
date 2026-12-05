@@ -8,8 +8,11 @@ use quantulate_x_qreport::{
 };
 use quantulate_x_qshrink::{OracleOutcome, ShrinkConfig, ShrinkRequest, ShrinkResult, shrink};
 use quantulate_x_qsim::{
-    BackendRegistry, ExecutionMode, ExecutionOutput, ExecutionRequest, ShotOutput, run_trajectory,
+    BackendId, BackendRegistry, ExecutionMode, ExecutionOutput, ExecutionRequest, ShotOutput,
+    run_trajectory,
 };
+#[cfg(feature = "cuda")]
+use quantulate_x_qcuda::CudaBackend;
 
 #[derive(Debug)]
 struct CliError(String);
@@ -105,6 +108,7 @@ fn run() -> Result<(), Box<dyn Error>> {
     let mut shots = 1_000_usize;
     let mut seed = 42_u64;
     let mut report_path: Option<PathBuf> = None;
+    let mut backend_name: Option<String> = None;
 
     while let Some(argument) = args.next() {
         match argument.as_str() {
@@ -130,6 +134,12 @@ fn run() -> Result<(), Box<dyn Error>> {
                 seed = value
                     .parse()
                     .map_err(|_| CliError(format!("invalid seed '{value}'")))?;
+            }
+            "--backend" => {
+                backend_name = Some(
+                    args.next()
+                        .ok_or_else(|| CliError("--backend requires a value".into()))?,
+                );
             }
             "--report" => {
                 report_path =
@@ -229,9 +239,32 @@ fn run() -> Result<(), Box<dyn Error>> {
         return Ok(());
     }
 
+    if backend_name.is_some() && command != "run" {
+        return Err(Box::new(CliError("--backend is only valid with the run command".into())));
+    }
+
     let request = mode.request(shots, seed);
-    let plan = Planner::new().plan(&circuit, request, BackendSelection::Auto)?;
-    let registry = BackendRegistry::new();
+    let mut registry = BackendRegistry::new();
+    let selection = if let Some(name) = backend_name {
+        let id = BackendId::new(name)?;
+        if id.as_str() == "nvidia.cuda.statevector" {
+            if !matches!(request.mode, ExecutionMode::StateVector) {
+                return Err(Box::new(CliError(
+                    "nvidia.cuda.statevector supports only --mode statevector".into(),
+                )));
+            }
+            #[cfg(feature = "cuda")]
+            registry.register(id.clone(), CudaBackend::new(0)?)?;
+            #[cfg(not(feature = "cuda"))]
+            return Err(Box::new(CliError(
+                "CUDA backend requested; rebuild q9x with --features cuda".into(),
+            )));
+        }
+        BackendSelection::Explicit(id)
+    } else {
+        BackendSelection::Auto
+    };
+    let plan = Planner::new().plan_with_registry(&circuit, request, selection, &registry)?;
     let output = registry.execute_by_id(&plan.backend, &circuit, plan.request)?;
 
     println!("backend: {}", plan.backend.as_str());
@@ -561,7 +594,7 @@ fn print_help() {
 USAGE:
   q9x validate --example bell
   q9x run --example bell [--mode statevector|trajectory|shots]
-      [--shots N] [--seed N] --report <path>
+      [--backend <id>] [--shots N] [--seed N] --report <path>
   q9x optimize propose --example redundant-x --report proposals.tex
   q9x shrink --example measured-one --seed 42 --report shrink.tex
 
@@ -569,6 +602,7 @@ EXAMPLES:
   q9x validate --example bell
   q9x run --example bell --mode shots --shots 1000 --seed 42 --report bell.tex
   q9x run --example bell --mode statevector --report bell-state.tex
+  q9x run --example bell --mode statevector --backend cpu.statevector --report explicit.tex
   q9x optimize propose --example redundant-x --report proposals.tex
   q9x shrink --example measured-one --seed 42 --report shrink.tex
 
