@@ -4,11 +4,11 @@ This repository provides the `q9x` command-line entry point. It composes the pla
 
 ## Status
 
-Initial QCI → QPlanner → QSim → QReport integration is implemented. Formatting, Clippy with warnings denied, unit tests, and command-level end-to-end tests pass in [CI run 47484744746](https://github.com/quantulate-x/cli/actions/runs/47484744746). The workflow is a CPU-only built-in example, not yet a general circuit-file interface.
+Initial QCI → QPlanner → QSim → QReport execution and QOpt → QProof proposal workflows are implemented. Formatting, Clippy with warnings denied, unit tests, and command-level end-to-end tests pass in [CI run 47485024384](https://github.com/quantulate-x/cli/actions/runs/47485024384). Execution is CPU-only and circuit inputs are currently built-in fixtures, not arbitrary files.
 
 ## Current integration milestone
 
-The first end-to-end workflow is:
+The first execution workflow is:
 
 1. Construct the built-in Bell circuit using QCI.
 2. Validate it through QCI.
@@ -16,6 +16,14 @@ The first end-to-end workflow is:
 4. Execute the selected backend through QSim's registry.
 5. Assemble an execution report and quantikz diagram with QReport.
 6. Write the generated LaTeX source to the requested path.
+
+A separate optimization workflow uses the pinned QOpt/QProof catalog:
+
+```sh
+q9x optimize propose --example redundant-x --report proposals.tex
+```
+
+It emits a deterministic `pauli.x.involution` proposal with local and circuit-context proof status and theorem metadata. It does not apply the candidate or mutate the source circuit.
 
 The first example is deliberately built in. QCI currently defines the typed Rust IR but no general user-facing text parser or file interchange contract. The CLI therefore does not invent a JSON format or claim arbitrary circuit-file support. A versioned textual or Cap'n Proto boundary can be designed separately.
 
@@ -60,10 +68,12 @@ QReport defaults to quantikz and physics. Select braket instead by using the QRe
 - QPlanner owns circuit profiling and backend selection.
 - QSim owns execution and backend dispatch.
 - QReport owns LaTeX generation.
+- QOpt owns candidate generation; its pinned QProof catalog supplies proof-rule metadata.
+- QProof's Lean theorems remain the mathematical proof authority; QOpt exposes the pinned catalog's verified status and context theorem references.
 - q9x owns argument parsing and workflow composition only.
 
 The CLI does not silently fall back to a different backend, change exactness, or reinterpret a failed execution as a successful report.
 
 ## Scope and next integrations
 
-This is the first vertical slice, not the complete platform interface. Next steps are to add stable artifact adapters, connect QOpt proposal metadata and QShrink oracle workflows, add external QCUDA selection, and introduce a documented circuit interchange format before arbitrary file input. QOrchestrator and the Python SDK remain later stages.
+This is still an early vertical slice, not the complete platform interface. Next steps are to add stable artifact adapters, connect QShrink through a real caller-owned failure oracle, add explicit external QCUDA selection, and introduce a documented circuit interchange format before arbitrary file input. QOrchestrator and the Python SDK remain later stages.
