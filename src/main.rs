@@ -119,10 +119,10 @@ fn run() -> Result<(), Box<dyn Error>> {
                     .map_err(|_| CliError(format!("invalid seed '{value}'")))?;
             }
             "--report" => {
-                report_path = Some(PathBuf::from(
-                    args.next()
-                        .ok_or_else(|| CliError("--report requires a path".into()))?,
-                ));
+                report_path =
+                    Some(PathBuf::from(args.next().ok_or_else(|| {
+                        CliError("--report requires a path".into())
+                    })?));
             }
             "--help" | "-h" => {
                 print_help();
@@ -139,7 +139,9 @@ fn run() -> Result<(), Box<dyn Error>> {
         ))));
     }
     if command == "run" && mode == Mode::Shots && shots == 0 {
-        return Err(Box::new(CliError("--shots must be greater than zero".into())));
+        return Err(Box::new(CliError(
+            "--shots must be greater than zero".into(),
+        )));
     }
 
     let circuit = bell_circuit(mode);
@@ -165,9 +167,8 @@ fn run() -> Result<(), Box<dyn Error>> {
     println!("mode: {}", mode.as_str());
     println!("result: {output:#?}");
 
-    let report_path = report_path.ok_or_else(|| {
-        CliError("run requires --report <path> to write the LaTeX report".into())
-    })?;
+    let report_path = report_path
+        .ok_or_else(|| CliError("run requires --report <path> to write the LaTeX report".into()))?;
     let report = build_report(&example, mode, seed, &circuit, &plan, &output);
     let tex = render(&report, LatexConfig::default())?;
     fs::write(&report_path, tex)?;
@@ -179,10 +180,9 @@ fn run() -> Result<(), Box<dyn Error>> {
 fn bell_circuit(mode: Mode) -> Circuit {
     let mut circuit = Circuit::new(2);
 
-    circuit.operations.push(Operation::Gate(GateOperation::new(
-        Gate::H,
-        vec![0],
-    )));
+    circuit
+        .operations
+        .push(Operation::Gate(GateOperation::new(Gate::H, vec![0])));
 
     let mut controlled_x = GateOperation::new(Gate::X, vec![1]);
     controlled_x.controls.push(Control {
@@ -257,11 +257,15 @@ fn circuit_diagram(circuit: &Circuit) -> CircuitDiagram {
                 let second = gate.targets[1] as usize;
                 match gate.gate {
                     Gate::Cz => {
-                        column[first] = CircuitCell::ControlZ { offset: second as isize - first as isize };
+                        column[first] = CircuitCell::ControlZ {
+                            offset: second as isize - first as isize,
+                        };
                         column[second] = CircuitCell::ControlZTarget;
                     }
                     Gate::Swap => {
-                        column[first] = CircuitCell::Swap { offset: second as isize - first as isize };
+                        column[first] = CircuitCell::Swap {
+                            offset: second as isize - first as isize,
+                        };
                         column[second] = CircuitCell::SwapTarget;
                     }
                     _ => {
