@@ -117,3 +117,31 @@ fn shrink_command_preserves_the_predicate_and_writes_a_report() {
     assert!(tex.contains(r"\usepackage{quantikz}"));
     fs::remove_file(report_path).expect("temporary report should be removable");
 }
+
+
+#[test]
+fn run_command_honors_explicit_builtin_backend_selection() {
+    let report_path = std::env::temp_dir().join(format!("q9x-explicit-{}.tex", std::process::id()));
+    let output = Command::new(env!("CARGO_BIN_EXE_q9x"))
+        .args([
+            "run",
+            "--example",
+            "bell",
+            "--mode",
+            "statevector",
+            "--backend",
+            "cpu.statevector",
+            "--report",
+        ])
+        .arg(&report_path)
+        .output()
+        .expect("q9x binary should start");
+
+    assert!(
+        output.status.success(),
+        "q9x failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(String::from_utf8_lossy(&output.stdout).contains("backend: cpu.statevector"));
+    fs::remove_file(report_path).expect("temporary report should be removable");
+}
