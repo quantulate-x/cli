@@ -89,7 +89,14 @@ fn optimize_propose_command_writes_qproof_backed_proposals() {
 fn shrink_command_preserves_the_predicate_and_writes_a_report() {
     let report_path = std::env::temp_dir().join(format!("q9x-shrink-{}.tex", std::process::id()));
     let output = Command::new(env!("CARGO_BIN_EXE_q9x"))
-        .args(["shrink", "--example", "measured-one", "--seed", "42", "--report"])
+        .args([
+            "shrink",
+            "--example",
+            "measured-one",
+            "--seed",
+            "42",
+            "--report",
+        ])
         .arg(&report_path)
         .output()
         .expect("q9x binary should start");
