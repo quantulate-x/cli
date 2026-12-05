@@ -16,7 +16,7 @@ default = []
 cuda = ["dep:quosep-qcuda"]
 
 [dependencies]
-quosep-qci = { git = "https://github.com/quosep/qci", rev = "3dd22792a6b0a114eb348682205e2171df7b5734", default-features = false }
+quosep-qci = { git = "https://github.com/quosep/qci", rev = "58230c4e90c189a62f125ded9116c4f4eea54140", default-features = false }
 quosep-qsim = { git = "https://github.com/quosep/qsim", rev = "b62c496c02452ece42db77589fecb08f0cb7e66d" }
 quosep-qplanner = { git = "https://github.com/quosep/qplanner", rev = "3f0006bb6635094ad3a2fd092d5e74bbaae04a34" }
 quosep-qopt = { git = "https://github.com/quosep/qopt", rev = "a42058335af7fa37ff29c01a501ae3b139f045db" }
