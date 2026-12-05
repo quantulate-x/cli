@@ -6,9 +6,7 @@ use quantulate_x_qplanner::{BackendSelection, Planner};
 use quantulate_x_qreport::{
     Block, CircuitCell, CircuitDiagram, LatexConfig, Report, Section, Table, render,
 };
-use quantulate_x_qshrink::{
-    CompletionStatus, OracleOutcome, ShrinkConfig, ShrinkRequest, ShrinkResult, shrink,
-};
+use quantulate_x_qshrink::{OracleOutcome, ShrinkConfig, ShrinkRequest, ShrinkResult, shrink};
 use quantulate_x_qsim::{
     BackendRegistry, ExecutionMode, ExecutionOutput, ExecutionRequest, ShotOutput, run_trajectory,
 };
@@ -584,6 +582,7 @@ interchange contract is specified."
 #[cfg(test)]
 mod tests {
     use super::*;
+    use quantulate_x_qshrink::CompletionStatus;
 
     #[test]
     fn qshrink_preserves_the_measurement_predicate_and_removes_unrelated_work() {
