@@ -80,7 +80,7 @@ fn optimize_propose_command_writes_qproof_backed_proposals() {
     let tex = fs::read_to_string(&report_path).expect("q9x should write the proposal report");
     assert!(tex.contains("QProof"));
     assert!(tex.contains("pauli.x.involution"));
-    assert!(tex.contains("QuantulateX.QProof.pauliXRule_sound"));
+    assert!(tex.contains(r"QuantulateX.QProof.pauliXRule\_sound"));
     assert!(tex.contains("proposal-only"));
     fs::remove_file(report_path).expect("temporary report should be removable");
 }
