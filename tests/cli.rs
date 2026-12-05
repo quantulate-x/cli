@@ -84,3 +84,30 @@ fn optimize_propose_command_writes_qproof_backed_proposals() {
     assert!(tex.contains("proposal-only"));
     fs::remove_file(report_path).expect("temporary report should be removable");
 }
+
+
+#[test]
+fn shrink_command_preserves_the_predicate_and_writes_a_report() {
+    let report_path = std::env::temp_dir().join(format!("q9x-shrink-{}.tex", std::process::id()));
+    let output = Command::new(env!("CARGO_BIN_EXE_q9x"))
+        .args(["shrink", "--example", "measured-one", "--seed", "42", "--report"])
+        .arg(&report_path)
+        .output()
+        .expect("q9x binary should start");
+
+    assert!(
+        output.status.success(),
+        "q9x failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("shrink: OneMinimal"));
+    assert!(stdout.contains("operations: 3 -> 2"));
+    assert!(stdout.contains("qubits: 2 -> 1"));
+
+    let tex = fs::read_to_string(&report_path).expect("q9x should write the shrink report");
+    assert!(tex.contains("caller-defined QSim trajectory predicate"));
+    assert!(tex.contains("Reduction trace"));
+    assert!(tex.contains(r"\usepackage{quantikz}"));
+    fs::remove_file(report_path).expect("temporary report should be removable");
+}
