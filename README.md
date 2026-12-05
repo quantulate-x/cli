@@ -4,7 +4,7 @@ This repository provides the `q9x` command-line entry point. It composes the pla
 
 ## Status
 
-QCI → QPlanner → QSim → QReport execution, QOpt → QProof proposal generation, QShrink → QSim failure-oracle reduction, and optional explicit QCUDA registration are implemented. Formatting, Clippy with warnings denied (including all-feature compilation), unit tests, and command-level end-to-end tests pass in [CI run 47486279787](https://github.com/quantulate-x/cli/actions/runs/47486279787). CUDA hardware execution remains unverified; circuit inputs are currently built-in fixtures, not arbitrary files.
+QCI → QPlanner → QSim → QReport execution, QOpt → QProof proposal generation, QShrink → QSim failure-oracle reduction, and optional explicit QCUDA registration are implemented. Formatting, Clippy with warnings denied (including all-feature compilation), unit tests, and command-level end-to-end tests pass in [CI run 47486413291](https://github.com/quantulate-x/cli/actions/runs/47486413291). CUDA hardware execution remains unverified; circuit inputs are currently built-in fixtures, not arbitrary files.
 
 ## Current integration milestone
 
