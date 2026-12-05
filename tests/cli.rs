@@ -1,0 +1,52 @@
+use std::{fs, process::Command};
+
+#[test]
+fn validate_command_checks_the_builtin_bell_circuit() {
+    let output = Command::new(env!("CARGO_BIN_EXE_q9x"))
+        .args(["validate", "--example", "bell"])
+        .output()
+        .expect("q9x binary should start");
+
+    assert!(
+        output.status.success(),
+        "q9x failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(String::from_utf8_lossy(&output.stdout).contains("QCI 1.0 circuit valid"));
+}
+
+#[test]
+fn run_command_executes_and_writes_a_latex_report() {
+    let report_path = std::env::temp_dir().join(format!("q9x-report-{}.tex", std::process::id()));
+    let output = Command::new(env!("CARGO_BIN_EXE_q9x"))
+        .args([
+            "run",
+            "--example",
+            "bell",
+            "--mode",
+            "shots",
+            "--shots",
+            "32",
+            "--seed",
+            "42",
+            "--report",
+        ])
+        .arg(&report_path)
+        .output()
+        .expect("q9x binary should start");
+
+    assert!(
+        output.status.success(),
+        "q9x failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.contains("backend: cpu.stabilizer"));
+    assert!(stdout.contains("report:"));
+
+    let tex = fs::read_to_string(&report_path).expect("q9x should write the report");
+    assert!(tex.contains(r"\usepackage{quantikz}"));
+    assert!(tex.contains(r"\usepackage{physics}"));
+    assert!(tex.contains(r"\begin{quantikz}"));
+    fs::remove_file(report_path).expect("temporary report should be removable");
+}
