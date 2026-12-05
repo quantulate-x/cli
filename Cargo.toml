@@ -21,5 +21,5 @@ quantulate-x-qsim = { git = "https://github.com/quantulate-x/qsim", rev = "251b7
 quantulate-x-qplanner = { git = "https://github.com/quantulate-x/qplanner", rev = "bcb4d6e2caab47385b36f588402a4ce4cb9a6c6e" }
 quantulate-x-qopt = { git = "https://github.com/quantulate-x/qopt", rev = "7d7fb874605c01dc0bf2a514975b6329aa548938" }
 quantulate-x-qshrink = { git = "https://github.com/quantulate-x/qshrink", rev = "6920cac7a8e3dd4543fa6a2ee829100f42f6eb68" }
-quantulate-x-qreport = { git = "https://github.com/quantulate-x/qreport", rev = "75e60914d2bf85ba8725621ef973a1e584d1ca30", features = ["platform-adapters"] }
+quantulate-x-qreport = { git = "https://github.com/quantulate-x/qreport", rev = "78a95434b39971fa6e3250764d0dd7d1eee0b562", features = ["platform-adapters"] }
 quantulate-x-qcuda = { git = "https://github.com/quantulate-x/qcuda", rev = "8ac766fd7782eaa5a1ab60ee7f109f8cbc88ee15", default-features = false, features = ["cuda"], optional = true }
