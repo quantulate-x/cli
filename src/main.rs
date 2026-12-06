@@ -433,7 +433,12 @@ fn run() -> Result<(), Box<dyn Error>> {
                         );
                     }
                     if let Some(report_path) = report_path {
-                        let report = selected_optimization_report(&circuit_label, &circuit, &result, QPROOF_CATALOG_REVISION);
+                        let report = selected_optimization_report(
+                            &circuit_label,
+                            &circuit,
+                            &result,
+                            QPROOF_CATALOG_REVISION,
+                        );
                         let tex = render(&report, LatexConfig::default())?;
                         fs::write(&report_path, tex)?;
                         println!("report: {}", report_path.display());
