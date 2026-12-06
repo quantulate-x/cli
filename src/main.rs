@@ -302,6 +302,14 @@ fn run() -> Result<(), Box<dyn Error>> {
                 println!("cost model: gate-count (cost={})", result.cost);
                 println!("e-graph: {} equivalent circuits, {} e-nodes, {} e-classes", result.equivalent_circuits, result.saturation.e_nodes, result.saturation.e_classes);
                 println!("saturation: {:?} after {} iterations", result.saturation.stop_reason, result.saturation.iterations);
+                for rewrite in &result.applied_rewrites {
+                    println!(
+                        "applied: {} source={:?} replacement_operations={}",
+                        rewrite.rule_id,
+                        rewrite.source_operation_indices,
+                        rewrite.replacement_operation_count
+                    );
+                }
                 if result.saturation.stop_reason != quosep_qopt::egraph::SaturationStopReason::Saturated {
                     eprintln!("warning: optimization stopped at a resource limit; the extracted circuit is the best representative found, not a global-optimality claim");
                 }
@@ -479,20 +487,66 @@ fn applied_optimization_report(
     result: &quosep_qopt::egraph::qci::QciEGraphResult,
     proof_catalog_revision: &str,
 ) -> Report {
+    let rewrite_rows = result
+        .applied_rewrites
+        .iter()
+        .map(|rewrite| {
+            format!(
+                "{}: input operations {:?}, fingerprint {:02x?}, replacement operations {}",
+                rewrite.rule_id,
+                rewrite.source_operation_indices,
+                rewrite.fingerprint,
+                rewrite.replacement_operation_count
+            )
+        })
+        .collect::<Vec<_>>();
+    let provenance_rows = result
+        .operation_provenance
+        .iter()
+        .map(|origin| {
+            format!(
+                "output[{}] <- input {:?}; rule={}",
+                origin.output_index,
+                origin.source_operation_indices,
+                origin.rule_id.as_deref().unwrap_or("unchanged")
+            )
+        })
+        .collect::<Vec<_>>();
     Report {
         title: "Quosep applied optimization".into(),
-        abstract_text: Some("Only transformations admitted by the pinned QProof catalog are included. Resource-limited saturation is not a global-optimality claim.".into()),
+        abstract_text: Some(
+            "Only transformations admitted by the pinned QProof catalog are included. Resource-limited saturation is not a global-optimality claim.".into(),
+        ),
         sections: vec![
-            Section::new("Input").with_block(Block::Paragraph(format!("Source: {circuit_label}. Operations: {}. Qubits: {}.", original.operations.len(), original.num_qubits))),
+            Section::new("Input").with_block(Block::Paragraph(format!(
+                "Source: {circuit_label}. Operations: {}. Qubits: {}.",
+                original.operations.len(),
+                original.num_qubits
+            ))),
             Section::new("Optimization").with_block(Block::BulletList(vec![
                 format!("QProof catalog revision: {proof_catalog_revision}"),
                 format!("Accepted verified rewrites: {}", result.accepted_rewrites),
                 "Cost model: gate-count".into(),
                 format!("Extracted cost: {}", result.cost),
-                format!("Equivalent circuit representatives: {}", result.equivalent_circuits),
-                format!("Saturation: {:?} after {} iterations ({} e-nodes, {} e-classes)", result.saturation.stop_reason, result.saturation.iterations, result.saturation.e_nodes, result.saturation.e_classes),
+                format!(
+                    "Equivalent circuit representatives: {}",
+                    result.equivalent_circuits
+                ),
+                format!(
+                    "Saturation: {:?} after {} iterations ({} e-nodes, {} e-classes)",
+                    result.saturation.stop_reason,
+                    result.saturation.iterations,
+                    result.saturation.e_nodes,
+                    result.saturation.e_classes
+                ),
             ])),
-            Section::new("Output").with_block(Block::Paragraph(format!("Operations: {}. Qubits: {}. The original QCI circuit was not mutated.", result.circuit.operations.len(), result.circuit.num_qubits))),
+            Section::new("Applied rewrite trace").with_block(Block::BulletList(rewrite_rows)),
+            Section::new("Operation provenance").with_block(Block::BulletList(provenance_rows)),
+            Section::new("Output").with_block(Block::Paragraph(format!(
+                "Operations: {}. Qubits: {}. The original QCI circuit was not mutated.",
+                result.circuit.operations.len(),
+                result.circuit.num_qubits
+            ))),
         ],
         ..Report::default()
     }
