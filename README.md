@@ -8,14 +8,17 @@ QCI → QPlanner → QSim → QReport execution, QOpt → QProof proposal genera
 
 ## Current integration milestone
 
-The first execution workflow is:
+The external-circuit workflow is:
 
-1. Construct the built-in Bell circuit using QCI.
-2. Validate it through QCI.
-3. Ask QPlanner for a deterministic plan that preserves the requested execution mode.
-4. Execute the selected backend through QSim's registry.
-5. Pass the typed circuit, plan, and execution output to QReport's `platform-adapters` feature, which assembles the execution report and quantikz diagram.
-6. Write the generated LaTeX source to the requested path.
+1. Read a UTF-8 OpenQASM 3 source file.
+2. Import it through `openqasm3-layer` into canonical QCI.
+3. Validate the circuit through QCI.
+4. Ask QPlanner for a deterministic plan that preserves the requested execution mode.
+5. Execute the selected backend through QSim's registry.
+6. Pass the typed circuit, plan, and execution output to QReport's `platform-adapters` feature, which assembles the execution report and quantikz diagram.
+7. Write the generated LaTeX source to the requested path.
+
+The CLI also exports supported QCI circuits back to canonical OpenQASM 3 through the same adapter.
 
 A separate shrinking workflow demonstrates a caller-owned failure predicate evaluated by QSim:
 
@@ -44,13 +47,31 @@ cargo test --all-targets
 
 ## Commands
 
+Validate an external OpenQASM 3 file:
+
+```sh
+quosep validate --input circuit.qasm
+```
+
 Validate the built-in example:
 
 ```sh
 quosep validate --example bell
 ```
 
-Run an imported OpenQASM 3 circuit with aggregated stabilizer shots and write a LaTeX report:\n\n```sh\nquosep run --input circuit.qasm --mode shots --shots 1000 --seed 42 --report circuit.tex\n```\n\nExport the built-in Bell circuit as OpenQASM 3:\n\n```sh\nquosep export --example bell --format openqasm3 --output bell.qasm\n```\n\nRun the built-in Bell fixture and write a LaTeX report:
+Run an imported OpenQASM 3 circuit with aggregated stabilizer shots and write a LaTeX report:
+
+```sh
+quosep run --input circuit.qasm --mode shots --shots 1000 --seed 42 --report circuit.tex
+```
+
+Export the built-in Bell circuit as OpenQASM 3:
+
+```sh
+quosep export --example bell --format openqasm3 --output bell.qasm
+```
+
+Run the built-in Bell fixture and write a LaTeX report:
 
 ```sh
 quosep run --example bell --mode shots --shots 1000 --seed 42 --report bell.tex
@@ -99,4 +120,4 @@ The CLI does not silently fall back to a different backend, change exactness, or
 
 ## Scope and next integrations
 
-This is still an early vertical slice, not the complete platform interface. Next steps are to define stable versioned artifact schemas across process/language boundaries, validate QCUDA on real hardware and measure it against CPU reference execution, and introduce a documented circuit interchange format before arbitrary file input. QOrchestrator and the Python SDK remain later stages.
+This is still an early vertical slice, not the complete platform interface. The current OpenQASM adapter supports only the QCI 1.0-compatible straight-line subset: fixed-size registers, supported gates and controls, constant numeric angle expressions, measurement with explicit classical destinations, reset, and barriers. Dynamic control flow, custom gate definitions, symbolic/runtime parameters, timing/pulse instructions, and other unsupported constructs are rejected. Next steps are cross-repository QCI conformance fixtures, broader language support as QCI semantics permit, stable versioned artifact schemas across process/language boundaries, and QCUDA validation on real hardware. QOrchestrator and the Python SDK remain later stages.
