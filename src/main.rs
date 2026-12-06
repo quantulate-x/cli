@@ -3,9 +3,19 @@ use std::{env, error::Error, fmt, fs, path::PathBuf, process};
 use quosep_qci::{Circuit, Control, Gate, GateOperation, Operation};
 #[cfg(feature = "cuda")]
 use quosep_qcuda::CudaBackend;
-use quosep_qopt::{ProofCatalog, QPROOF_CATALOG_REVISION, generate_candidates, egraph::{SaturationLimits, qci::{CircuitCostModel, optimize_qci_circuit}}};
+use quosep_qopt::{
+    ProofCatalog, QPROOF_CATALOG_REVISION,
+    egraph::{
+        SaturationLimits,
+        qci::{CircuitCostModel, optimize_qci_circuit},
+    },
+    generate_candidates,
+};
 use quosep_qplanner::{BackendSelection, Planner};
-use quosep_qreport::{Block, LatexConfig, Report, Section, execution_report, optimization_report, render, shrink_report};
+use quosep_qreport::{
+    Block, LatexConfig, Report, Section, execution_report, optimization_report, render,
+    shrink_report,
+};
 use quosep_qshrink::{OracleOutcome, ShrinkConfig, ShrinkRequest, ShrinkResult, shrink};
 use quosep_qsim::{
     BackendId, BackendRegistry, ExecutionMode, ExecutionRequest, ShotOutput, run_trajectory,
@@ -86,19 +96,16 @@ fn run() -> Result<(), Box<dyn Error>> {
     }
 
     let optimize_subcommand = if command == "optimize" {
-        Some(
-            args.next()
-                .ok_or_else(|| CliError("optimize requires the 'propose' or 'apply' subcommand".into()))?,
-        )
+        Some(args.next().ok_or_else(|| {
+            CliError("optimize requires the 'propose' or 'apply' subcommand".into())
+        })?)
     } else {
         None
     };
     if !["validate", "run", "optimize", "shrink", "export"].contains(&command.as_str()) {
         return Err(Box::new(CliError(format!("unknown command '{command}'"))));
     }
-    if command == "optimize"
-        && !matches!(optimize_subcommand.as_deref(), Some("propose" | "apply"))
-    {
+    if command == "optimize" && !matches!(optimize_subcommand.as_deref(), Some("propose" | "apply")) {
         return Err(Box::new(CliError(
             "expected 'quosep optimize propose' or 'quosep optimize apply'".into(),
         )));
@@ -250,7 +257,9 @@ fn run() -> Result<(), Box<dyn Error>> {
         match optimize_subcommand.as_deref() {
             Some("propose") => {
                 if input_path.is_some() || example.as_deref() != Some("redundant-x") {
-                    return Err(Box::new(CliError("optimize propose currently requires --example redundant-x".into())));
+                    return Err(Box::new(CliError(
+                        "optimize propose currently requires --example redundant-x".into(),
+                    )));
                 }
                 let circuit = redundant_x_circuit();
                 circuit.validate()?;
@@ -267,7 +276,8 @@ fn run() -> Result<(), Box<dyn Error>> {
                         candidate.source_indices
                     );
                 }
-                let report_path = report_path.ok_or_else(|| CliError("optimize propose requires --report <path>".into()))?;
+                let report_path = report_path
+                    .ok_or_else(|| CliError("optimize propose requires --report <path>".into()))?;
                 let report = optimization_report(&circuit, &result);
                 let tex = render(&report, LatexConfig::default())?;
                 fs::write(&report_path, tex)?;
@@ -276,32 +286,65 @@ fn run() -> Result<(), Box<dyn Error>> {
             }
             Some("apply") => {
                 if example.is_some() && input_path.is_some() {
-                    return Err(Box::new(CliError("choose either --example or --input for optimize apply".into())));
+                    return Err(Box::new(CliError(
+                        "choose either --example or --input for optimize apply".into(),
+                    )));
                 }
                 let (circuit, circuit_label) = if let Some(path) = input_path {
                     let source = fs::read_to_string(&path)?;
                     let circuit = quosep_openqasm3_layer::from_openqasm(&source)?;
-                    let label = path.file_name().and_then(|name| name.to_str()).unwrap_or("OpenQASM 3 input").to_owned();
+                    let label = path
+                        .file_name()
+                        .and_then(|name| name.to_str())
+                        .unwrap_or("OpenQASM 3 input")
+                        .to_owned();
                     (circuit, label)
                 } else {
                     match example.as_deref() {
                         Some("redundant-x") => (redundant_x_circuit(), "redundant-x".to_owned()),
-                        Some(other) => return Err(Box::new(CliError(format!("unknown optimization example '{other}'; currently available: redundant-x")))),
-                        None => return Err(Box::new(CliError("provide either --example redundant-x or --input <circuit.qasm>".into()))),
+                        Some(other) => {
+                            return Err(Box::new(CliError(format!(
+                                "unknown optimization example '{other}'; currently available: redundant-x"
+                            ))));
+                        }
+                        None => {
+                            return Err(Box::new(CliError(
+                                "provide either --example redundant-x or --input <circuit.qasm>"
+                                    .into(),
+                            )));
+                        }
                     }
                 };
                 circuit.validate()?;
-                let result = optimize_qci_circuit(&circuit, SaturationLimits::default(), CircuitCostModel::GateCount)?;
-                let output_path = output_path.ok_or_else(|| CliError("optimize apply requires --output <path>".into()))?;
+                let result = optimize_qci_circuit(
+                    &circuit,
+                    SaturationLimits::default(),
+                    CircuitCostModel::GateCount,
+                )?;
+                let output_path = output_path
+                    .ok_or_else(|| CliError("optimize apply requires --output <path>".into()))?;
                 let source = quosep_openqasm3_layer::to_openqasm(&result.circuit)?;
                 fs::write(&output_path, source)?;
 
                 println!("proof catalog: {QPROOF_CATALOG_REVISION}");
                 println!("accepted rewrites: {}", result.accepted_rewrites);
-                println!("operations: {} -> {}", circuit.operations.len(), result.circuit.operations.len());
+                println!(
+                    "operations: {} -> {}",
+                    circuit.operations.len(),
+                    result.circuit.operations.len()
+                );
                 println!("cost model: gate-count (cost={})", result.cost);
-                println!("e-graph: {} equivalent circuits, {} e-nodes, {} e-classes", result.equivalent_circuits, result.saturation.e_nodes, result.saturation.e_classes);
-                println!("saturation: {:?} after {} iterations", result.saturation.stop_reason, result.saturation.iterations);
+                println!(
+                    "e-graph: {} equivalent circuits, {} e-nodes, {} e-classes",
+                    result.equivalent_circuits,
+                    result.saturation.e_nodes,
+                    result.saturation.e_classes
+                );
+                println!(
+                    "saturation: {:?} after {} iterations",
+                    result.saturation.stop_reason,
+                    result.saturation.iterations
+                );
                 for rewrite in &result.applied_rewrites {
                     println!(
                         "applied: {} source={:?} replacement_operations={}",
@@ -310,13 +353,22 @@ fn run() -> Result<(), Box<dyn Error>> {
                         rewrite.replacement_operation_count
                     );
                 }
-                if result.saturation.stop_reason != quosep_qopt::egraph::SaturationStopReason::Saturated {
-                    eprintln!("warning: optimization stopped at a resource limit; the extracted circuit is the best representative found, not a global-optimality claim");
+                if result.saturation.stop_reason
+                    != quosep_qopt::egraph::SaturationStopReason::Saturated
+                {
+                    eprintln!(
+                        "warning: optimization stopped at a resource limit; the extracted circuit is the best representative found, not a global-optimality claim"
+                    );
                 }
                 println!("output: {}", output_path.display());
 
                 if let Some(report_path) = report_path {
-                    let report = applied_optimization_report(&circuit_label, &circuit, &result, QPROOF_CATALOG_REVISION);
+                    let report = applied_optimization_report(
+                        &circuit_label,
+                        &circuit,
+                        &result,
+                        QPROOF_CATALOG_REVISION,
+                    );
                     let tex = render(&report, LatexConfig::default())?;
                     fs::write(&report_path, tex)?;
                     println!("report: {}", report_path.display());
@@ -476,8 +528,12 @@ fn run_shrink_example(seed: u64) -> Result<ShrinkResult, Box<dyn Error>> {
 
 fn redundant_x_circuit() -> Circuit {
     let mut circuit = Circuit::new(1);
-    circuit.operations.push(Operation::Gate(GateOperation::new(Gate::X, vec![0])));
-    circuit.operations.push(Operation::Gate(GateOperation::new(Gate::X, vec![0])));
+    circuit
+        .operations
+        .push(Operation::Gate(GateOperation::new(Gate::X, vec![0])));
+    circuit
+        .operations
+        .push(Operation::Gate(GateOperation::new(Gate::X, vec![0])));
     circuit
 }
 
@@ -653,31 +709,52 @@ mod tests {
     fn optimize_apply_uses_verified_egraph_rewrites_without_mutating_input() {
         let circuit = redundant_x_circuit();
         let original = circuit.clone();
-        let result = optimize_qci_circuit(&circuit, SaturationLimits::default(), CircuitCostModel::GateCount)
-            .expect("the built-in verified rewrite should optimize");
+        let result = optimize_qci_circuit(
+            &circuit,
+            SaturationLimits::default(),
+            CircuitCostModel::GateCount,
+        )
+        .expect("the built-in verified rewrite should optimize");
         assert_eq!(circuit, original);
         assert_eq!(result.accepted_rewrites, 1);
-        assert_eq!(result.circuit.operations, vec![Operation::Gate(GateOperation::new(Gate::I, vec![0]))]);
+        assert_eq!(
+            result.circuit.operations,
+            vec![Operation::Gate(GateOperation::new(Gate::I, vec![0]))]
+        );
         assert!(result.cost < original.operations.len() as f64);
-        assert_eq!(result.saturation.stop_reason, quosep_qopt::egraph::SaturationStopReason::Saturated);
+        assert_eq!(
+            result.saturation.stop_reason,
+            quosep_qopt::egraph::SaturationStopReason::Saturated
+        );
     }
 
     #[test]
     fn optimize_apply_output_round_trips_through_openqasm3() {
         let circuit = redundant_x_circuit();
-        let result = optimize_qci_circuit(&circuit, SaturationLimits::default(), CircuitCostModel::GateCount)
-            .expect("optimization should complete");
-        let source = quosep_openqasm3_layer::to_openqasm(&result.circuit).expect("optimized circuit should export");
-        let imported = quosep_openqasm3_layer::from_openqasm(&source).expect("optimized OpenQASM should import");
+        let result = optimize_qci_circuit(
+            &circuit,
+            SaturationLimits::default(),
+            CircuitCostModel::GateCount,
+        )
+        .expect("optimization should complete");
+        let source = quosep_openqasm3_layer::to_openqasm(&result.circuit)
+            .expect("optimized circuit should export");
+        let imported = quosep_openqasm3_layer::from_openqasm(&source)
+            .expect("optimized OpenQASM should import");
         assert_eq!(imported, result.circuit);
     }
 
     #[test]
     fn applied_optimization_report_records_proof_and_saturation_metadata() {
         let circuit = redundant_x_circuit();
-        let result = optimize_qci_circuit(&circuit, SaturationLimits::default(), CircuitCostModel::GateCount)
-            .expect("optimization should complete");
-        let report = applied_optimization_report("redundant-x", &circuit, &result, QPROOF_CATALOG_REVISION);
+        let result = optimize_qci_circuit(
+            &circuit,
+            SaturationLimits::default(),
+            CircuitCostModel::GateCount,
+        )
+        .expect("optimization should complete");
+        let report =
+            applied_optimization_report("redundant-x", &circuit, &result, QPROOF_CATALOG_REVISION);
         let tex = render(&report, LatexConfig::default()).expect("report should render");
         assert!(tex.contains("Accepted verified rewrites: 1"));
         assert!(tex.contains(QPROOF_CATALOG_REVISION));
