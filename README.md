@@ -4,7 +4,7 @@ This repository provides the `quosep` command-line entry point. It composes the 
 
 ## Status
 
-QCI → QPlanner → QSim → QReport execution, QOpt → QProof proposal generation, QShrink → QSim failure-oracle reduction, optional explicit QCUDA registration, and QCI-compatible OpenQASM 3 file import/export are implemented. OpenQASM support is limited to the documented straight-line subset in [quosep/openqasm3-layer](https://github.com/quosep/openqasm3-layer); this is not full OpenQASM 3 language support. CUDA hardware execution remains unverified.
+QCI → QPlanner → QSim → QReport execution, QOpt → QProof proposal generation, QShrink → QSim failure-oracle reduction, optional explicit QCUDA registration, and QCI-compatible OpenQASM 3 file import/export are implemented. OpenQASM support is limited to the documented straight-line subset in [quosep/openqasm3-layer](https://github.com/quosep/openqasm3-layer); this is not full OpenQASM 3 language support. The CLI formatting, Clippy, unit tests, and OpenQASM command-level end-to-end tests pass in [CI run 47597278704](https://github.com/quosep/cli/actions/runs/47597278704). CUDA hardware execution remains unverified.
 
 ## Current integration milestone
 
