@@ -148,10 +148,10 @@ fn run_command_honors_explicit_builtin_backend_selection() {
     fs::remove_file(report_path).expect("temporary report should be removable");
 }
 
-
 #[test]
 fn validate_command_imports_a_qci_compatible_openqasm_file() {
-    let input_path = std::env::temp_dir().join(format!("quosep-input-{}.qasm", std::process::id()));
+    let input_path =
+        std::env::temp_dir().join(format!("quosep-input-{}.qasm", std::process::id()));
     fs::write(
         &input_path,
         r#"OPENQASM 3.0;
@@ -205,7 +205,9 @@ c[1] = measure q[1];
     let output = Command::new(env!("CARGO_BIN_EXE_quosep"))
         .args(["run", "--input"])
         .arg(&input_path)
-        .args(["--mode", "shots", "--shots", "32", "--seed", "42", "--report"])
+        .args([
+            "--mode", "shots", "--shots", "32", "--seed", "42", "--report",
+        ])
         .arg(&report_path)
         .output()
         .expect("quosep binary should start");
@@ -225,9 +227,17 @@ c[1] = measure q[1];
 
 #[test]
 fn export_command_writes_openqasm_that_can_be_imported_again() {
-    let output_path = std::env::temp_dir().join(format!("quosep-export-{}.qasm", std::process::id()));
+    let output_path =
+        std::env::temp_dir().join(format!("quosep-export-{}.qasm", std::process::id()));
     let output = Command::new(env!("CARGO_BIN_EXE_quosep"))
-        .args(["export", "--example", "bell", "--format", "openqasm3", "--output"])
+        .args([
+            "export",
+            "--example",
+            "bell",
+            "--format",
+            "openqasm3",
+            "--output",
+        ])
         .arg(&output_path)
         .output()
         .expect("quosep binary should start");
