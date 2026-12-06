@@ -35,7 +35,7 @@ quosep optimize propose --example redundant-x --report proposals.tex
 quosep optimize apply --example redundant-x --output optimized.qasm --report optimized.tex
 ```
 
-`propose` emits deterministic candidates with local and circuit-context proof status and theorem metadata. `apply` uses QOpt's bounded equality-saturation adapter and the pinned QProof catalog; only rewrites with both proof statuses verified are admitted. The extracted QCI circuit is exported as OpenQASM 3. The original in-memory circuit is never mutated. The report records the proof-catalog revision, accepted rewrite count, extraction cost, and saturation/resource status. Reaching an iteration or graph budget is not presented as a global-optimality claim.
+`propose` emits deterministic candidates with local and circuit-context proof status and theorem metadata. `apply` uses QOpt's bounded equality-saturation adapter and the pinned QProof catalog; only rewrites with both proof statuses verified are admitted. The extracted QCI circuit is exported as OpenQASM 3. The original in-memory circuit is never mutated. The report records the proof-catalog revision, accepted rewrite count, extraction cost, saturation/resource status, rewrite fingerprints, and per-output-operation provenance back to the original input indices. Reaching an iteration or graph budget is not presented as a global-optimality claim.
 
 Apply the optimizer to an external OpenQASM 3 file:
 
