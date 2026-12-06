@@ -211,10 +211,11 @@ fn run() -> Result<(), Box<dyn Error>> {
     }
     if input_path.is_some()
         && !(matches!(command.as_str(), "validate" | "run")
-            || (command == "optimize" && optimize_subcommand.as_deref() == Some("apply")))
+            || (command == "optimize"
+                && matches!(optimize_subcommand.as_deref(), Some("propose" | "apply"))))
     {
         return Err(Box::new(CliError(
-            "--input is valid with validate, run, and optimize apply".into(),
+            "--input is valid with validate, run, optimize propose, and optimize apply".into(),
         )));
     }
     if output_path.is_some()
@@ -271,12 +272,30 @@ fn run() -> Result<(), Box<dyn Error>> {
     if command == "optimize" {
         match optimize_subcommand.as_deref() {
             Some("propose") => {
-                if input_path.is_some() || example.as_deref() != Some("redundant-x") {
+                if example.is_some() && input_path.is_some() {
                     return Err(Box::new(CliError(
-                        "optimize propose currently requires --example redundant-x".into(),
+                        "choose either --example or --input for optimize propose".into(),
                     )));
                 }
-                let circuit = redundant_x_circuit();
+                let circuit = if let Some(path) = input_path.as_ref() {
+                    let source = fs::read_to_string(path)?;
+                    quosep_openqasm3_layer::from_openqasm(&source)?
+                } else {
+                    match example.as_deref() {
+                        Some("redundant-x") => redundant_x_circuit(),
+                        Some(other) => {
+                            return Err(Box::new(CliError(format!(
+                                "unknown optimization example '{other}'; currently available: redundant-x"
+                            ))));
+                        }
+                        None => {
+                            return Err(Box::new(CliError(
+                                "provide either --example redundant-x or --input <circuit.qasm>"
+                                    .into(),
+                            )));
+                        }
+                    }
+                };
                 circuit.validate()?;
                 let catalog = ProofCatalog::qproof_v1();
                 let result = generate_candidates(&circuit, &catalog)?;
