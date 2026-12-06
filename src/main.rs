@@ -791,6 +791,7 @@ USAGE:
   quosep run --example bell [--mode statevector|trajectory|shots]
       [--backend <id>] [--shots N] [--seed N] --report <path>
   quosep optimize propose --example redundant-x --report proposals.tex
+  quosep optimize propose --input circuit.qasm --report proposals.tex
   quosep optimize apply --example redundant-x --output optimized.qasm [--report optimized.tex]
   quosep optimize apply --input circuit.qasm --output optimized.qasm [--report optimized.tex]
   quosep optimize apply --input circuit.qasm --candidate <fingerprint> [--candidate <fingerprint> ...] --output selected.qasm
@@ -847,6 +848,15 @@ mod tests {
         assert!(tex.contains("Reduction summary"));
         assert!(tex.contains(r"\usepackage{quantikz}"));
         assert!(tex.matches(r"\begin{quantikz}").count() >= 2);
+    }
+
+    #[test]
+    fn candidate_fingerprint_parser_accepts_exact_32_byte_hex_values() {
+        let value = "0123456789abcdef".repeat(4);
+        let parsed = parse_fingerprint(&value).expect("valid fingerprint should parse");
+        assert_eq!(fingerprint_hex(&parsed), value);
+        assert!(parse_fingerprint("abcd").is_err());
+        assert!(parse_fingerprint(&"z".repeat(64)).is_err());
     }
 
     #[test]
