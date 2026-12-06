@@ -150,8 +150,7 @@ fn run_command_honors_explicit_builtin_backend_selection() {
 
 #[test]
 fn validate_command_imports_a_qci_compatible_openqasm_file() {
-    let input_path =
-        std::env::temp_dir().join(format!("quosep-input-{}.qasm", std::process::id()));
+    let input_path = std::env::temp_dir().join(format!("quosep-input-{}.qasm", std::process::id()));
     fs::write(
         &input_path,
         r#"OPENQASM 3.0;
