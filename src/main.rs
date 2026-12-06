@@ -422,7 +422,6 @@ fn run() -> Result<(), Box<dyn Error>> {
                 }
                 println!("output: {}", output_path.display());
                 return Ok(());
-
             }
             _ => unreachable!("optimize subcommand was validated above"),
         }
