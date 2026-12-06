@@ -121,6 +121,7 @@ fn run() -> Result<(), Box<dyn Error>> {
     let mut seed = 42_u64;
     let mut report_path: Option<PathBuf> = None;
     let mut backend_name: Option<String> = None;
+    let mut candidate_fingerprints: Vec<[u8; 32]> = Vec::new();
 
     while let Some(argument) = args.next() {
         match argument.as_str() {
@@ -182,6 +183,12 @@ fn run() -> Result<(), Box<dyn Error>> {
                         CliError("--report requires a path".into())
                     })?));
             }
+            "--candidate" => {
+                let value = args.next().ok_or_else(|| {
+                    CliError("--candidate requires a 64-character hexadecimal fingerprint".into())
+                })?;
+                candidate_fingerprints.push(parse_fingerprint(&value)?);
+            }
             "--help" | "-h" => {
                 print_help();
                 return Ok(());
@@ -190,6 +197,13 @@ fn run() -> Result<(), Box<dyn Error>> {
         }
     }
 
+    if !candidate_fingerprints.is_empty()
+        && !(command == "optimize" && optimize_subcommand.as_deref() == Some("apply"))
+    {
+        return Err(Box::new(CliError(
+            "--candidate is only valid with optimize apply".into(),
+        )));
+    }
     if backend_name.is_some() && command != "run" {
         return Err(Box::new(CliError(
             "--backend is only valid with the run command".into(),
@@ -270,8 +284,9 @@ fn run() -> Result<(), Box<dyn Error>> {
                 println!("proposals: {}", result.candidates.len());
                 for candidate in &result.candidates {
                     println!(
-                        "{}: local={:?}, circuit-context={:?}, source={:?}",
+                        "{}: fingerprint={}, local={:?}, circuit-context={:?}, source={:?}",
                         candidate.rule_id.stable_name(),
+                        fingerprint_hex(&candidate.fingerprint),
                         candidate.local_proof_status,
                         candidate.circuit_context_proof_status,
                         candidate.source_indices
@@ -317,63 +332,56 @@ fn run() -> Result<(), Box<dyn Error>> {
                     }
                 };
                 circuit.validate()?;
-                let result = optimize_qci_circuit(
-                    &circuit,
-                    SaturationLimits::default(),
-                    CircuitCostModel::GateCount,
-                )?;
                 let output_path = output_path
                     .ok_or_else(|| CliError("optimize apply requires --output <path>".into()))?;
-                let source = quosep_openqasm3_layer::to_openqasm(&result.circuit)?;
-                fs::write(&output_path, source)?;
 
-                println!("proof catalog: {QPROOF_CATALOG_REVISION}");
-                println!("accepted rewrites: {}", result.accepted_rewrites);
-                println!(
-                    "operations: {} -> {}",
-                    circuit.operations.len(),
-                    result.circuit.operations.len()
-                );
-                println!("cost model: gate-count (cost={})", result.cost);
-                println!(
-                    "e-graph: {} equivalent circuits, {} e-nodes, {} e-classes",
-                    result.equivalent_circuits,
-                    result.saturation.e_nodes,
-                    result.saturation.e_classes
-                );
-                println!(
-                    "saturation: {:?} after {} iterations",
-                    result.saturation.stop_reason, result.saturation.iterations
-                );
-                for rewrite in &result.applied_rewrites {
-                    println!(
-                        "applied: {} source={:?} replacement_operations={}",
-                        rewrite.rule_id,
-                        rewrite.source_operation_indices,
-                        rewrite.replacement_operation_count
-                    );
-                }
-                if result.saturation.stop_reason
-                    != quosep_qopt::egraph::SaturationStopReason::Saturated
-                {
-                    eprintln!(
-                        "warning: optimization stopped at a resource limit; the extracted circuit is the best representative found, not a global-optimality claim"
-                    );
+                if candidate_fingerprints.is_empty() {
+                    let result = optimize_qci_circuit(
+                        &circuit,
+                        SaturationLimits::default(),
+                        CircuitCostModel::GateCount,
+                    )?;
+                    let source = quosep_openqasm3_layer::to_openqasm(&result.circuit)?;
+                    fs::write(&output_path, source)?;
+                    println!("proof catalog: {QPROOF_CATALOG_REVISION}");
+                    println!("selection: automatic equality saturation");
+                    println!("accepted rewrites: {}", result.accepted_rewrites);
+                    println!("operations: {} -> {}", circuit.operations.len(), result.circuit.operations.len());
+                    println!("cost model: gate-count (cost={})", result.cost);
+                    println!("e-graph: {} equivalent circuits, {} e-nodes, {} e-classes", result.equivalent_circuits, result.saturation.e_nodes, result.saturation.e_classes);
+                    println!("saturation: {:?} after {} iterations", result.saturation.stop_reason, result.saturation.iterations);
+                    for rewrite in &result.applied_rewrites {
+                        println!("applied: {} fingerprint={} source={:?} replacement_operations={}", rewrite.rule_id, fingerprint_hex(&rewrite.fingerprint), rewrite.source_operation_indices, rewrite.replacement_operation_count);
+                    }
+                    if result.saturation.stop_reason != quosep_qopt::egraph::SaturationStopReason::Saturated {
+                        eprintln!("warning: optimization stopped at a resource limit; the extracted circuit is the best representative found, not a global-optimality claim");
+                    }
+                    if let Some(report_path) = report_path {
+                        let report = applied_optimization_report(&circuit_label, &circuit, &result, QPROOF_CATALOG_REVISION);
+                        let tex = render(&report, LatexConfig::default())?;
+                        fs::write(&report_path, tex)?;
+                        println!("report: {}", report_path.display());
+                    }
+                } else {
+                    let result = quosep_qopt::apply_selected_candidates(&circuit, &candidate_fingerprints)?;
+                    let source = quosep_openqasm3_layer::to_openqasm(&result.circuit)?;
+                    fs::write(&output_path, source)?;
+                    println!("proof catalog: {QPROOF_CATALOG_REVISION}");
+                    println!("selection: explicit ({} candidate(s))", result.applied_rewrites.len());
+                    println!("operations: {} -> {}", circuit.operations.len(), result.circuit.operations.len());
+                    for rewrite in &result.applied_rewrites {
+                        println!("applied: {} fingerprint={} source={:?} replacement_operations={}", rewrite.rule_id, fingerprint_hex(&rewrite.fingerprint), rewrite.source_operation_indices, rewrite.replacement_operation_count);
+                    }
+                    if let Some(report_path) = report_path {
+                        let report = selected_optimization_report(&circuit_label, &circuit, &result, QPROOF_CATALOG_REVISION);
+                        let tex = render(&report, LatexConfig::default())?;
+                        fs::write(&report_path, tex)?;
+                        println!("report: {}", report_path.display());
+                    }
                 }
                 println!("output: {}", output_path.display());
-
-                if let Some(report_path) = report_path {
-                    let report = applied_optimization_report(
-                        &circuit_label,
-                        &circuit,
-                        &result,
-                        QPROOF_CATALOG_REVISION,
-                    );
-                    let tex = render(&report, LatexConfig::default())?;
-                    fs::write(&report_path, tex)?;
-                    println!("report: {}", report_path.display());
-                }
                 return Ok(());
+
             }
             _ => unreachable!("optimize subcommand was validated above"),
         }
@@ -537,6 +545,55 @@ fn redundant_x_circuit() -> Circuit {
     circuit
 }
 
+fn parse_fingerprint(value: &str) -> Result<[u8; 32], CliError> {
+    if value.len() != 64 || !value.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+        return Err(CliError(format!(
+            "invalid candidate fingerprint '{value}'; expected exactly 64 hexadecimal characters"
+        )));
+    }
+    let mut fingerprint = [0_u8; 32];
+    for (index, byte) in fingerprint.iter_mut().enumerate() {
+        let offset = index * 2;
+        *byte = u8::from_str_radix(&value[offset..offset + 2], 16)
+            .map_err(|_| CliError(format!("invalid candidate fingerprint '{value}'")))?;
+    }
+    Ok(fingerprint)
+}
+
+fn fingerprint_hex(fingerprint: &[u8; 32]) -> String {
+    fingerprint.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
+fn selected_optimization_report(
+    circuit_label: &str,
+    original: &Circuit,
+    result: &quosep_qopt::SelectedOptimizationResult,
+    proof_catalog_revision: &str,
+) -> Report {
+    let rewrite_rows = result.applied_rewrites.iter().map(|rewrite| {
+        format!("{}: source={:?}, fingerprint={}, replacement operations={}", rewrite.rule_id, rewrite.source_operation_indices, fingerprint_hex(&rewrite.fingerprint), rewrite.replacement_operation_count)
+    }).collect::<Vec<_>>();
+    let provenance_rows = result.operation_provenance.iter().map(|origin| {
+        format!("output[{}] <- input {:?}; rule={}", origin.output_index, origin.source_operation_indices, origin.rule_id.as_deref().unwrap_or("unchanged"))
+    }).collect::<Vec<_>>();
+    Report {
+        title: "Quosep selected optimization".into(),
+        abstract_text: Some("Only explicitly selected candidates with verified local and circuit-context proofs were applied.".into()),
+        sections: vec![
+            Section::new("Input").with_block(Block::Paragraph(format!("Source: {circuit_label}. Operations: {}. Qubits: {}.", original.operations.len(), original.num_qubits))),
+            Section::new("Selection").with_block(Block::BulletList(vec![
+                format!("QProof catalog revision: {proof_catalog_revision}"),
+                format!("Applied selected candidates: {}", result.applied_rewrites.len()),
+                "Unselected candidates were not applied.".into(),
+            ])),
+            Section::new("Applied rewrite trace").with_block(Block::BulletList(rewrite_rows)),
+            Section::new("Operation provenance").with_block(Block::BulletList(provenance_rows)),
+            Section::new("Output").with_block(Block::Paragraph(format!("Operations: {}. Qubits: {}. The original QCI circuit was not mutated.", result.circuit.operations.len(), result.circuit.num_qubits))),
+        ],
+        ..Report::default()
+    }
+}
+
 fn applied_optimization_report(
     circuit_label: &str,
     original: &Circuit,
@@ -650,6 +707,7 @@ USAGE:
   quosep optimize propose --example redundant-x --report proposals.tex
   quosep optimize apply --example redundant-x --output optimized.qasm [--report optimized.tex]
   quosep optimize apply --input circuit.qasm --output optimized.qasm [--report optimized.tex]
+  quosep optimize apply --input circuit.qasm --candidate <fingerprint> [--candidate <fingerprint> ...] --output selected.qasm
   quosep shrink --example measured-one --seed 42 --report shrink.tex
 
 EXAMPLES:
