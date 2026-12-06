@@ -105,7 +105,8 @@ fn run() -> Result<(), Box<dyn Error>> {
     if !["validate", "run", "optimize", "shrink", "export"].contains(&command.as_str()) {
         return Err(Box::new(CliError(format!("unknown command '{command}'"))));
     }
-    if command == "optimize" && !matches!(optimize_subcommand.as_deref(), Some("propose" | "apply")) {
+    if command == "optimize" && !matches!(optimize_subcommand.as_deref(), Some("propose" | "apply"))
+    {
         return Err(Box::new(CliError(
             "expected 'quosep optimize propose' or 'quosep optimize apply'".into(),
         )));
