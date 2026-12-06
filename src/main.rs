@@ -319,9 +319,11 @@ fn run() -> Result<(), Box<dyn Error>> {
                         "unknown example '{other}'; currently available: bell"
                     ))));
                 }
-                None => return Err(Box::new(CliError(
-                    "provide either --example bell or --input <circuit.qasm>".into(),
-                ))),
+                None => {
+                    return Err(Box::new(CliError(
+                        "provide either --example bell or --input <circuit.qasm>".into(),
+                    )));
+                }
             }
         };
         circuit.validate()?;
