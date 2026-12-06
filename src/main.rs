@@ -342,8 +342,7 @@ fn run() -> Result<(), Box<dyn Error>> {
                 );
                 println!(
                     "saturation: {:?} after {} iterations",
-                    result.saturation.stop_reason,
-                    result.saturation.iterations
+                    result.saturation.stop_reason, result.saturation.iterations
                 );
                 for rewrite in &result.applied_rewrites {
                     println!(
