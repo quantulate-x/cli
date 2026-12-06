@@ -4,7 +4,7 @@ This repository provides the `quosep` command-line entry point. It composes the 
 
 ## Status
 
-QCI → QPlanner → QSim → QReport execution, QOpt → QProof proposal generation, QShrink → QSim failure-oracle reduction, and optional explicit QCUDA registration are implemented. Formatting, Clippy with warnings denied (including all-feature compilation), unit tests, and command-level end-to-end tests pass in [CI run 47486413291](https://github.com/quosep/cli/actions/runs/47486413291). CUDA hardware execution remains unverified; circuit inputs are currently built-in fixtures, not arbitrary files.
+QCI → QPlanner → QSim → QReport execution, QOpt → QProof proposal generation, QShrink → QSim failure-oracle reduction, optional explicit QCUDA registration, and QCI-compatible OpenQASM 3 file import/export are implemented. OpenQASM support is limited to the documented straight-line subset in [quosep/openqasm3-layer](https://github.com/quosep/openqasm3-layer); this is not full OpenQASM 3 language support. CUDA hardware execution remains unverified.
 
 ## Current integration milestone
 
@@ -33,7 +33,7 @@ quosep optimize propose --example redundant-x --report proposals.tex
 
 It emits a deterministic `pauli.x.involution` proposal with local and circuit-context proof status and theorem metadata. It does not apply the candidate or mutate the source circuit.
 
-The first example is deliberately built in. QCI currently defines the typed Rust IR but no general user-facing text parser or file interchange contract. The CLI therefore does not invent a JSON format or claim arbitrary circuit-file support. A versioned textual or Cap'n Proto boundary can be designed separately.
+The CLI accepts external circuit files through the OpenQASM 3 adapter. The adapter converts supported source programs into canonical QCI and rejects constructs that cannot be represented without semantic loss. QCI remains the internal typed IR; the CLI does not introduce a private JSON circuit format.
 
 ## Build
 
@@ -50,7 +50,7 @@ Validate the built-in example:
 quosep validate --example bell
 ```
 
-Run aggregated stabilizer shots and write a LaTeX report:
+Run an imported OpenQASM 3 circuit with aggregated stabilizer shots and write a LaTeX report:\n\n```sh\nquosep run --input circuit.qasm --mode shots --shots 1000 --seed 42 --report circuit.tex\n```\n\nExport the built-in Bell circuit as OpenQASM 3:\n\n```sh\nquosep export --example bell --format openqasm3 --output bell.qasm\n```\n\nRun the built-in Bell fixture and write a LaTeX report:
 
 ```sh
 quosep run --example bell --mode shots --shots 1000 --seed 42 --report bell.tex
