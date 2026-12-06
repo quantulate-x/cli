@@ -745,6 +745,29 @@ mod tests {
     }
 
     #[test]
+    fn optimize_apply_accepts_openqasm3_input() {
+        let source = r#"OPENQASM 3.0;
+include "stdgates.inc";
+qubit[1] q;
+x q[0];
+x q[0];
+"#;
+        let circuit = quosep_openqasm3_layer::from_openqasm(source)
+            .expect("the supported OpenQASM 3 input should import");
+        let result = optimize_qci_circuit(
+            &circuit,
+            SaturationLimits::default(),
+            CircuitCostModel::GateCount,
+        )
+        .expect("the imported circuit should optimize");
+        assert_eq!(result.accepted_rewrites, 1);
+        assert_eq!(
+            result.circuit.operations,
+            vec![Operation::Gate(GateOperation::new(Gate::I, vec![0]))]
+        );
+    }
+
+    #[test]
     fn applied_optimization_report_records_proof_and_saturation_metadata() {
         let circuit = redundant_x_circuit();
         let result = optimize_qci_circuit(
