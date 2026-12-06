@@ -4,7 +4,7 @@ This repository provides the `quosep` command-line entry point. It composes the 
 
 ## Status
 
-QCI → QPlanner → QSim → QReport execution, QOpt → QProof proposal generation, QShrink → QSim failure-oracle reduction, optional explicit QCUDA registration, and QCI-compatible OpenQASM 3 file import/export are implemented. OpenQASM support is limited to the documented straight-line subset in [quosep/openqasm3-layer](https://github.com/quosep/openqasm3-layer); this is not full OpenQASM 3 language support. The CLI formatting, Clippy, unit tests, and OpenQASM command-level end-to-end tests pass in [CI run 47597278704](https://github.com/quosep/cli/actions/runs/47597278704). CUDA hardware execution remains unverified.
+QCI → QPlanner → QSim → QReport execution, QOpt → QProof proposal generation and proof-gated equality-saturation application, QShrink → QSim failure-oracle reduction, optional explicit QCUDA registration, and QCI-compatible OpenQASM 3 file import/export are implemented. OpenQASM support is limited to the documented straight-line subset in [quosep/openqasm3-layer](https://github.com/quosep/openqasm3-layer); this is not full OpenQASM 3 language support. The CLI formatting, Clippy, unit tests, and OpenQASM command-level end-to-end tests pass in [CI run 47597278704](https://github.com/quosep/cli/actions/runs/47597278704). CUDA hardware execution remains unverified.
 
 ## Current integration milestone
 
@@ -28,13 +28,22 @@ quosep shrink --example measured-one --seed 42 --report shrink.tex
 
 The predicate is "the first classical measurement bit is true". The oracle returns FAIL while that predicate remains true, PASS when it no longer holds, and INCONCLUSIVE if QSim cannot evaluate the candidate. QShrink removes unrelated work and reindexes unused qubits while preserving the predicate. This is a deterministic demonstration of the oracle contract, not a claim that a simulator bug was discovered.
 
-A separate optimization workflow uses the pinned QOpt/QProof catalog:
+The optimization workflow has separate proposal and application stages:
 
 ```sh
 quosep optimize propose --example redundant-x --report proposals.tex
+quosep optimize apply --example redundant-x --output optimized.qasm --report optimized.tex
 ```
 
-It emits a deterministic `pauli.x.involution` proposal with local and circuit-context proof status and theorem metadata. It does not apply the candidate or mutate the source circuit.
+`propose` emits deterministic candidates with local and circuit-context proof status and theorem metadata. `apply` uses QOpt's bounded equality-saturation adapter and the pinned QProof catalog; only rewrites with both proof statuses verified are admitted. The extracted QCI circuit is exported as OpenQASM 3. The original in-memory circuit is never mutated. The report records the proof-catalog revision, accepted rewrite count, extraction cost, and saturation/resource status. Reaching an iteration or graph budget is not presented as a global-optimality claim.
+
+Apply the optimizer to an external OpenQASM 3 file:
+
+```sh
+quosep optimize apply --input circuit.qasm --output optimized.qasm --report optimized.tex
+```
+
+The current CLI uses the gate-count cost model and QOpt's bounded default saturation limits. Operation IDs are preserved by skipping rewrites that would collapse identified operations.
 
 The CLI accepts external circuit files through the OpenQASM 3 adapter. The adapter converts supported source programs into canonical QCI and rejects constructs that cannot be represented without semantic loss. QCI remains the internal typed IR; the CLI does not introduce a private JSON circuit format.
 
@@ -63,6 +72,18 @@ Run an imported OpenQASM 3 circuit with aggregated stabilizer shots and write a 
 
 ```sh
 quosep run --input circuit.qasm --mode shots --shots 1000 --seed 42 --report circuit.tex
+```
+
+Apply proof-verified optimization to the built-in fixture:
+
+```sh
+quosep optimize apply --example redundant-x --output optimized.qasm --report optimized.tex
+```
+
+Apply proof-verified optimization to an imported OpenQASM 3 circuit:
+
+```sh
+quosep optimize apply --input circuit.qasm --output optimized.qasm --report optimized.tex
 ```
 
 Export the built-in Bell circuit as OpenQASM 3:
@@ -111,7 +132,7 @@ QReport defaults to quantikz and physics. Select braket instead by using the QRe
 - QPlanner owns circuit profiling and backend selection.
 - QSim owns execution and backend dispatch; quosep passes explicit backend IDs through QPlanner and QSim without fallback.
 - QReport owns LaTeX generation and the optional typed adapters for QCI, QSim, QPlanner, QOpt, and QShrink.
-- QOpt owns candidate generation; its pinned QProof catalog supplies proof-rule metadata.
+- QOpt owns proof-gated candidate generation and equality-saturation extraction; its pinned QProof catalog supplies proof-rule metadata. The CLI only composes this API and exports the extracted QCI circuit.
 - QShrink owns reduction and minimization guarantees; quosep supplies the failure oracle, implemented with QSim trajectory execution.
 - QProof's Lean theorems remain the mathematical proof authority; QOpt exposes the pinned catalog's verified status and context theorem references.
 - quosep owns argument parsing and workflow composition only.
