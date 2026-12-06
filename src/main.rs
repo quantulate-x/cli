@@ -327,7 +327,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         }
     }
 
-    if command == "export" {    if command == "export" {
+    if command == "export" {
         if input_path.is_some() || example.as_deref() != Some("bell") {
             return Err(Box::new(CliError(
                 "export currently requires --example bell".into(),
