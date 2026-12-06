@@ -35,6 +35,18 @@ quosep optimize propose --example redundant-x --report proposals.tex
 quosep optimize apply --example redundant-x --output optimized.qasm --report optimized.tex
 ```
 
+Each proposal line includes a 64-character candidate fingerprint. To apply only selected candidates, repeat `--candidate` with the fingerprints printed by `propose`:
+
+```sh
+quosep optimize propose --input circuit.qasm --report proposals.tex
+quosep optimize apply --input circuit.qasm \
+  --candidate <fingerprint-1> \
+  --candidate <fingerprint-2> \
+  --output selected.qasm --report selected.tex
+```
+
+The selection is resolved again against the exact input circuit and pinned proof catalog. Unknown or duplicate fingerprints, unverified candidates, candidates that overlap in their source operations, and rewrites that would discard source operation IDs are rejected as a whole. Unselected candidates are left untouched. With no `--candidate` arguments, `apply` retains the automatic bounded equality-saturation behavior.
+
 `propose` emits deterministic candidates with local and circuit-context proof status and theorem metadata. `apply` uses QOpt's bounded equality-saturation adapter and the pinned QProof catalog; only rewrites with both proof statuses verified are admitted. The extracted QCI circuit is exported as OpenQASM 3. The original in-memory circuit is never mutated. The report records the proof-catalog revision, accepted rewrite count, extraction cost, saturation/resource status, rewrite fingerprints, and per-output-operation provenance back to the original input indices. Reaching an iteration or graph budget is not presented as a global-optimality claim.
 
 Apply the optimizer to an external OpenQASM 3 file:
