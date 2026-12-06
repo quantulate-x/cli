@@ -346,31 +346,72 @@ fn run() -> Result<(), Box<dyn Error>> {
                     println!("proof catalog: {QPROOF_CATALOG_REVISION}");
                     println!("selection: automatic equality saturation");
                     println!("accepted rewrites: {}", result.accepted_rewrites);
-                    println!("operations: {} -> {}", circuit.operations.len(), result.circuit.operations.len());
+                    println!(
+                        "operations: {} -> {}",
+                        circuit.operations.len(),
+                        result.circuit.operations.len()
+                    );
                     println!("cost model: gate-count (cost={})", result.cost);
-                    println!("e-graph: {} equivalent circuits, {} e-nodes, {} e-classes", result.equivalent_circuits, result.saturation.e_nodes, result.saturation.e_classes);
-                    println!("saturation: {:?} after {} iterations", result.saturation.stop_reason, result.saturation.iterations);
+                    println!(
+                        "e-graph: {} equivalent circuits, {} e-nodes, {} e-classes",
+                        result.equivalent_circuits,
+                        result.saturation.e_nodes,
+                        result.saturation.e_classes
+                    );
+                    println!(
+                        "saturation: {:?} after {} iterations",
+                        result.saturation.stop_reason, result.saturation.iterations
+                    );
                     for rewrite in &result.applied_rewrites {
-                        println!("applied: {} fingerprint={} source={:?} replacement_operations={}", rewrite.rule_id, fingerprint_hex(&rewrite.fingerprint), rewrite.source_operation_indices, rewrite.replacement_operation_count);
+                        println!(
+                            "applied: {} fingerprint={} source={:?} replacement_operations={}",
+                            rewrite.rule_id,
+                            fingerprint_hex(&rewrite.fingerprint),
+                            rewrite.source_operation_indices,
+                            rewrite.replacement_operation_count
+                        );
                     }
-                    if result.saturation.stop_reason != quosep_qopt::egraph::SaturationStopReason::Saturated {
-                        eprintln!("warning: optimization stopped at a resource limit; the extracted circuit is the best representative found, not a global-optimality claim");
+                    if result.saturation.stop_reason
+                        != quosep_qopt::egraph::SaturationStopReason::Saturated
+                    {
+                        eprintln!(
+                            "warning: optimization stopped at a resource limit; the extracted circuit is the best representative found, not a global-optimality claim"
+                        );
                     }
                     if let Some(report_path) = report_path {
-                        let report = applied_optimization_report(&circuit_label, &circuit, &result, QPROOF_CATALOG_REVISION);
+                        let report = applied_optimization_report(
+                            &circuit_label,
+                            &circuit,
+                            &result,
+                            QPROOF_CATALOG_REVISION,
+                        );
                         let tex = render(&report, LatexConfig::default())?;
                         fs::write(&report_path, tex)?;
                         println!("report: {}", report_path.display());
                     }
                 } else {
-                    let result = quosep_qopt::apply_selected_candidates(&circuit, &candidate_fingerprints)?;
+                    let result =
+                        quosep_qopt::apply_selected_candidates(&circuit, &candidate_fingerprints)?;
                     let source = quosep_openqasm3_layer::to_openqasm(&result.circuit)?;
                     fs::write(&output_path, source)?;
                     println!("proof catalog: {QPROOF_CATALOG_REVISION}");
-                    println!("selection: explicit ({} candidate(s))", result.applied_rewrites.len());
-                    println!("operations: {} -> {}", circuit.operations.len(), result.circuit.operations.len());
+                    println!(
+                        "selection: explicit ({} candidate(s))",
+                        result.applied_rewrites.len()
+                    );
+                    println!(
+                        "operations: {} -> {}",
+                        circuit.operations.len(),
+                        result.circuit.operations.len()
+                    );
                     for rewrite in &result.applied_rewrites {
-                        println!("applied: {} fingerprint={} source={:?} replacement_operations={}", rewrite.rule_id, fingerprint_hex(&rewrite.fingerprint), rewrite.source_operation_indices, rewrite.replacement_operation_count);
+                        println!(
+                            "applied: {} fingerprint={} source={:?} replacement_operations={}",
+                            rewrite.rule_id,
+                            fingerprint_hex(&rewrite.fingerprint),
+                            rewrite.source_operation_indices,
+                            rewrite.replacement_operation_count
+                        );
                     }
                     if let Some(report_path) = report_path {
                         let report = selected_optimization_report(&circuit_label, &circuit, &result, QPROOF_CATALOG_REVISION);
@@ -561,7 +602,10 @@ fn parse_fingerprint(value: &str) -> Result<[u8; 32], CliError> {
 }
 
 fn fingerprint_hex(fingerprint: &[u8; 32]) -> String {
-    fingerprint.iter().map(|byte| format!("{byte:02x}")).collect()
+    fingerprint
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
 }
 
 fn selected_optimization_report(
@@ -570,12 +614,31 @@ fn selected_optimization_report(
     result: &quosep_qopt::SelectedOptimizationResult,
     proof_catalog_revision: &str,
 ) -> Report {
-    let rewrite_rows = result.applied_rewrites.iter().map(|rewrite| {
-        format!("{}: source={:?}, fingerprint={}, replacement operations={}", rewrite.rule_id, rewrite.source_operation_indices, fingerprint_hex(&rewrite.fingerprint), rewrite.replacement_operation_count)
-    }).collect::<Vec<_>>();
-    let provenance_rows = result.operation_provenance.iter().map(|origin| {
-        format!("output[{}] <- input {:?}; rule={}", origin.output_index, origin.source_operation_indices, origin.rule_id.as_deref().unwrap_or("unchanged"))
-    }).collect::<Vec<_>>();
+    let rewrite_rows = result
+        .applied_rewrites
+        .iter()
+        .map(|rewrite| {
+            format!(
+                "{}: source={:?}, fingerprint={}, replacement operations={}",
+                rewrite.rule_id,
+                rewrite.source_operation_indices,
+                fingerprint_hex(&rewrite.fingerprint),
+                rewrite.replacement_operation_count
+            )
+        })
+        .collect::<Vec<_>>();
+    let provenance_rows = result
+        .operation_provenance
+        .iter()
+        .map(|origin| {
+            format!(
+                "output[{}] <- input {:?}; rule={}",
+                origin.output_index,
+                origin.source_operation_indices,
+                origin.rule_id.as_deref().unwrap_or("unchanged")
+            )
+        })
+        .collect::<Vec<_>>();
     Report {
         title: "Quosep selected optimization".into(),
         abstract_text: Some("Only explicitly selected candidates with verified local and circuit-context proofs were applied.".into()),
