@@ -93,7 +93,7 @@ fn run() -> Result<(), Box<dyn Error>> {
     } else {
         None
     };
-    if command != "validate" && command != "run" && command != "optimize" && command != "shrink" {
+    if !["validate", "run", "optimize", "shrink", "export"].contains(&command.as_str()) {
         return Err(Box::new(CliError(format!("unknown command '{command}'"))));
     }
     if command == "optimize" && optimize_subcommand.as_deref() != Some("propose") {
@@ -102,7 +102,10 @@ fn run() -> Result<(), Box<dyn Error>> {
         )));
     }
 
-    let mut example = None;
+    let mut example: Option<String> = None;
+    let mut input_path: Option<PathBuf> = None;
+    let mut output_path: Option<PathBuf> = None;
+    let mut format: Option<String> = None;
     let mut mode = Mode::Shots;
     let mut shots = 1_000_usize;
     let mut seed = 42_u64;
@@ -111,7 +114,18 @@ fn run() -> Result<(), Box<dyn Error>> {
 
     while let Some(argument) = args.next() {
         match argument.as_str() {
-            "--example" => example = args.next(),
+            "--example" => {
+                example = Some(args.next().ok_or_else(|| CliError("--example requires a value".into()))?);
+            }
+            "--input" => {
+                input_path = Some(PathBuf::from(args.next().ok_or_else(|| CliError("--input requires a path".into()))?));
+            }
+            "--output" => {
+                output_path = Some(PathBuf::from(args.next().ok_or_else(|| CliError("--output requires a path".into()))?));
+            }
+            "--format" => {
+                format = Some(args.next().ok_or_else(|| CliError("--format requires a value".into()))?);
+            }
             "--mode" => {
                 let value = args
                     .next()
@@ -159,15 +173,26 @@ fn run() -> Result<(), Box<dyn Error>> {
             "--backend is only valid with the run command".into(),
         )));
     }
-
-    let example = example
-        .ok_or_else(|| CliError("provide --example bell or --example redundant-x".into()))?;
+    if input_path.is_some() && !matches!(command.as_str(), "validate" | "run") {
+        return Err(Box::new(CliError(
+            "--input is only valid with validate and run".into(),
+        )));
+    }
+    if output_path.is_some() && command != "export" {
+        return Err(Box::new(CliError("--output is only valid with export".into())));
+    }
+    if format.is_some() && command != "export" {
+        return Err(Box::new(CliError("--format is only valid with export".into())));
+    }
+    if report_path.is_some() && !matches!(command.as_str(), "run" | "shrink" | "optimize") {
+        return Err(Box::new(CliError("--report is not valid for this command".into())));
+    }
 
     if command == "shrink" {
-        if example != "measured-one" {
-            return Err(Box::new(CliError(format!(
-                "unknown shrink example '{example}'; currently available: measured-one"
-            ))));
+        if input_path.is_some() || example.as_deref() != Some("measured-one") {
+            return Err(Box::new(CliError(
+                "shrink currently requires --example measured-one".into(),
+            )));
         }
         let original = measured_one_circuit();
         original.validate()?;
@@ -196,10 +221,10 @@ fn run() -> Result<(), Box<dyn Error>> {
     }
 
     if command == "optimize" {
-        if example != "redundant-x" {
-            return Err(Box::new(CliError(format!(
-                "unknown optimization example '{example}'; currently available: redundant-x"
-            ))));
+        if input_path.is_some() || example.as_deref() != Some("redundant-x") {
+            return Err(Box::new(CliError(
+                "optimize propose currently requires --example redundant-x".into(),
+            )));
         }
         let circuit = redundant_x_circuit();
         circuit.validate()?;
@@ -225,67 +250,105 @@ fn run() -> Result<(), Box<dyn Error>> {
         return Ok(());
     }
 
-    if example != "bell" {
-        return Err(Box::new(CliError(format!(
-            "unknown example '{example}'; currently available: bell"
-        ))));
-    }
-    if command == "run" && mode == Mode::Shots && shots == 0 {
-        return Err(Box::new(CliError(
-            "--shots must be greater than zero".into(),
-        )));
-    }
-
-    let circuit = bell_circuit(mode);
-    circuit.validate()?;
-
-    if command == "validate" {
-        println!(
-            "QCI {} circuit valid: example={example}, qubits={}, operations={}",
-            circuit.ir_version,
-            circuit.num_qubits,
-            circuit.operations.len()
-        );
+    if command == "export" {
+        if input_path.is_some() || example.as_deref() != Some("bell") {
+            return Err(Box::new(CliError(
+                "export currently requires --example bell".into(),
+            )));
+        }
+        if format.as_deref() != Some("openqasm3") {
+            return Err(Box::new(CliError(
+                "export requires --format openqasm3".into(),
+            )));
+        }
+        let output_path =
+            output_path.ok_or_else(|| CliError("export requires --output <path>".into()))?;
+        let circuit = bell_circuit(Mode::Shots);
+        let source = quosep_openqasm3_layer::to_openqasm(&circuit)?;
+        fs::write(&output_path, source)?;
+        println!("exported QCI circuit as OpenQASM 3: {}", output_path.display());
         return Ok(());
     }
 
-    let request = mode.request(shots, seed);
-    let mut registry = BackendRegistry::new();
-    let selection = if let Some(name) = backend_name {
-        let id = BackendId::new(name)?;
-        if id.as_str() == "nvidia.cuda.statevector" {
-            if !matches!(request.mode, ExecutionMode::StateVector) {
+    if example.is_some() && input_path.is_some() {
+        return Err(Box::new(CliError(
+            "choose either --example or --input, not both".into(),
+        )));
+    }
+    if command == "validate" || command == "run" {
+        if command == "run" && mode == Mode::Shots && shots == 0 {
+            return Err(Box::new(CliError("--shots must be greater than zero".into())));
+        }
+        let (circuit, circuit_label) = if let Some(path) = input_path {
+            let source = fs::read_to_string(&path)?;
+            let circuit = quosep_openqasm3_layer::from_openqasm(&source)?;
+            let label = path
+                .file_name()
+                .and_then(|name| name.to_str())
+                .unwrap_or("OpenQASM 3 input")
+                .to_owned();
+            (circuit, label)
+        } else {
+            match example.as_deref() {
+                Some("bell") => (bell_circuit(mode), "bell".to_owned()),
+                Some(other) => return Err(Box::new(CliError(format!("unknown example '{other}'; currently available: bell")))),
+                None => return Err(Box::new(CliError(
+                    "provide either --example bell or --input <circuit.qasm>".into(),
+                ))),
+            }
+        };
+        circuit.validate()?;
+
+        if command == "validate" {
+            println!(
+                "QCI {} circuit valid: source={circuit_label}, qubits={}, classical_bits={}, operations={}",
+                circuit.ir_version,
+                circuit.num_qubits,
+                circuit.num_clbits,
+                circuit.operations.len()
+            );
+            return Ok(());
+        }
+
+        let request = mode.request(shots, seed);
+        let mut registry = BackendRegistry::new();
+        let selection = if let Some(name) = backend_name {
+            let id = BackendId::new(name)?;
+            if id.as_str() == "nvidia.cuda.statevector" {
+                if !matches!(request.mode, ExecutionMode::StateVector) {
+                    return Err(Box::new(CliError(
+                        "nvidia.cuda.statevector supports only --mode statevector".into(),
+                    )));
+                }
+                #[cfg(feature = "cuda")]
+                registry.register(id.clone(), CudaBackend::new(0)?)?;
+                #[cfg(not(feature = "cuda"))]
                 return Err(Box::new(CliError(
-                    "nvidia.cuda.statevector supports only --mode statevector".into(),
+                    "CUDA backend requested; rebuild quosep with --features cuda".into(),
                 )));
             }
-            #[cfg(feature = "cuda")]
-            registry.register(id.clone(), CudaBackend::new(0)?)?;
-            #[cfg(not(feature = "cuda"))]
-            return Err(Box::new(CliError(
-                "CUDA backend requested; rebuild quosep with --features cuda".into(),
-            )));
-        }
-        BackendSelection::Explicit(id)
-    } else {
-        BackendSelection::Auto
-    };
-    let plan = Planner::new().plan_with_registry(&circuit, request, selection, &registry)?;
-    let output = registry.execute_by_id(&plan.backend, &circuit, plan.request)?;
+            BackendSelection::Explicit(id)
+        } else {
+            BackendSelection::Auto
+        };
+        let plan = Planner::new().plan_with_registry(&circuit, request, selection, &registry)?;
+        let output = registry.execute_by_id(&plan.backend, &circuit, plan.request)?;
 
-    println!("backend: {}", plan.backend.as_str());
-    println!("selection: {:?} ({:?})", plan.selection, plan.reason);
-    println!("mode: {}", mode.as_str());
-    println!("result: {output:#?}");
+        println!("backend: {}", plan.backend.as_str());
+        println!("selection: {:?} ({:?})", plan.selection, plan.reason);
+        println!("mode: {}", mode.as_str());
+        println!("result: {output:#?}");
 
-    let report_path = report_path
-        .ok_or_else(|| CliError("run requires --report <path> to write the LaTeX report".into()))?;
-    let report = execution_report(&example, seed, &circuit, &plan, &output);
-    let tex = render(&report, LatexConfig::default())?;
-    fs::write(&report_path, tex)?;
-    println!("report: {}", report_path.display());
+        let report_path =
+            report_path.ok_or_else(|| CliError("run requires --report <path>".into()))?;
+        let report = execution_report(&circuit_label, seed, &circuit, &plan, &output);
+        let tex = render(&report, LatexConfig::default())?;
+        fs::write(&report_path, tex)?;
+        println!("report: {}", report_path.display());
+        return Ok(());
+    }
 
-    Ok(())
+    unreachable!("all supported commands are handled above")
 }
 
 fn measured_one_circuit() -> Circuit {
