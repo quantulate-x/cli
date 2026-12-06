@@ -115,16 +115,28 @@ fn run() -> Result<(), Box<dyn Error>> {
     while let Some(argument) = args.next() {
         match argument.as_str() {
             "--example" => {
-                example = Some(args.next().ok_or_else(|| CliError("--example requires a value".into()))?);
+                example = Some(
+                    args.next()
+                        .ok_or_else(|| CliError("--example requires a value".into()))?,
+                );
             }
             "--input" => {
-                input_path = Some(PathBuf::from(args.next().ok_or_else(|| CliError("--input requires a path".into()))?));
+                input_path = Some(PathBuf::from(
+                    args.next()
+                        .ok_or_else(|| CliError("--input requires a path".into()))?,
+                ));
             }
             "--output" => {
-                output_path = Some(PathBuf::from(args.next().ok_or_else(|| CliError("--output requires a path".into()))?));
+                output_path =
+                    Some(PathBuf::from(args.next().ok_or_else(|| {
+                        CliError("--output requires a path".into())
+                    })?));
             }
             "--format" => {
-                format = Some(args.next().ok_or_else(|| CliError("--format requires a value".into()))?);
+                format = Some(
+                    args.next()
+                        .ok_or_else(|| CliError("--format requires a value".into()))?,
+                );
             }
             "--mode" => {
                 let value = args
@@ -179,13 +191,19 @@ fn run() -> Result<(), Box<dyn Error>> {
         )));
     }
     if output_path.is_some() && command != "export" {
-        return Err(Box::new(CliError("--output is only valid with export".into())));
+        return Err(Box::new(CliError(
+            "--output is only valid with export".into(),
+        )));
     }
     if format.is_some() && command != "export" {
-        return Err(Box::new(CliError("--format is only valid with export".into())));
+        return Err(Box::new(CliError(
+            "--format is only valid with export".into(),
+        )));
     }
     if report_path.is_some() && !matches!(command.as_str(), "run" | "shrink" | "optimize") {
-        return Err(Box::new(CliError("--report is not valid for this command".into())));
+        return Err(Box::new(CliError(
+            "--report is not valid for this command".into(),
+        )));
     }
 
     if command == "shrink" {
@@ -266,7 +284,10 @@ fn run() -> Result<(), Box<dyn Error>> {
         let circuit = bell_circuit(Mode::Shots);
         let source = quosep_openqasm3_layer::to_openqasm(&circuit)?;
         fs::write(&output_path, source)?;
-        println!("exported QCI circuit as OpenQASM 3: {}", output_path.display());
+        println!(
+            "exported QCI circuit as OpenQASM 3: {}",
+            output_path.display()
+        );
         return Ok(());
     }
 
@@ -277,7 +298,9 @@ fn run() -> Result<(), Box<dyn Error>> {
     }
     if command == "validate" || command == "run" {
         if command == "run" && mode == Mode::Shots && shots == 0 {
-            return Err(Box::new(CliError("--shots must be greater than zero".into())));
+            return Err(Box::new(CliError(
+                "--shots must be greater than zero".into(),
+            )));
         }
         let (circuit, circuit_label) = if let Some(path) = input_path {
             let source = fs::read_to_string(&path)?;
@@ -291,7 +314,11 @@ fn run() -> Result<(), Box<dyn Error>> {
         } else {
             match example.as_deref() {
                 Some("bell") => (bell_circuit(mode), "bell".to_owned()),
-                Some(other) => return Err(Box::new(CliError(format!("unknown example '{other}'; currently available: bell")))),
+                Some(other) => {
+                    return Err(Box::new(CliError(format!(
+                        "unknown example '{other}'; currently available: bell"
+                    ))));
+                }
                 None => return Err(Box::new(CliError(
                     "provide either --example bell or --input <circuit.qasm>".into(),
                 ))),
